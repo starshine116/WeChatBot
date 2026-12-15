@@ -1,0 +1,27 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 本地开发/虚拟环境
+.idea/
+.vscode/
+.venv/
+venv/
+
+# 本地运行数据与私人记录（仓库只保留空白目录占位）
+chat_contexts.json
+user_timers.json
+recurring_reminders.json
+*.lock
+Memory_Temp/*
+!Memory_Temp/.gitkeep
+CoreMemory/*
+!CoreMemory/.gitkeep
+数据备份/
+wxautox文件下载/
+logs/
+*.log
+
+# 用户自行添加的角色 Prompt（不要把私人角色设定提交到公开仓库）
+prompts/*.md
+!prompts/.gitkeep

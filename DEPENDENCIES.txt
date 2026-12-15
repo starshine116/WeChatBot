@@ -1,0 +1,99 @@
+第三方依赖许可证信息 / Third-Party Dependencies License Information
+================================================================
+
+本文件列出了WeChatBot_WXAUTO_SE项目使用的所有第三方依赖及其许可证信息。
+除特殊说明外，所有列出的许可证均与GPL-3.0兼容。
+
+⚠️ 特殊依赖说明 / Special Dependencies Notice:
+===========================================
+
+微信自动化库 (私有库，不随本项目发布包分发):
+- wxautox4_wechatbot: 私有协议定制库；仅在用户已自行取得并安装授权版本时作为优先实现
+- wxautox4: 私有许可证；Run.bat 会从 PyPI 在线安装，用户需自行取得授权并按其说明激活
+
+重要说明：
+- 本项目发布包不包含上述私有库的 whl 文件；请从作者提供的官方渠道自行获取并遵守其许可。
+- 运行时优先尝试 wxautox4_wechatbot，未安装时使用已安装的 wxautox4。
+- 私有库的许可、授权、激活与再分发限制由各自作者规定，本项目 GPL-3.0 许可不涵盖这些私有库。
+
+主要依赖 / Main Dependencies:
+-----------------------------
+
+1. Flask (BSD License)
+   - 许可证：BSD 3-Clause License (GPL-3.0兼容)
+   - 用途：Web UI框架
+
+2. Flask-CORS (MIT License)
+   - 许可证：MIT License (GPL-3.0兼容)
+   - 用途：跨域资源共享
+
+3. SQLAlchemy (MIT License)
+   - 许可证：MIT License (GPL-3.0兼容)
+   - 用途：数据库ORM
+
+4. OpenAI (Apache License 2.0)
+   - 许可证：Apache License 2.0 (GPL-3.0兼容)
+   - 用途：AI模型接口
+
+5. Requests (Apache License 2.0)
+   - 许可证：Apache License 2.0 (GPL-3.0兼容)
+   - 用途：HTTP请求库
+
+6. BeautifulSoup4 (MIT License)
+   - 许可证：MIT License (GPL-3.0兼容)
+   - 用途：HTML解析
+
+7. Pillow (PIL License / HPND)
+   - 许可证：Historical Permission Notice and Disclaimer (GPL-3.0兼容)
+   - 用途：图像处理
+
+8. PyAutoGUI (BSD License)
+   - 许可证：BSD 3-Clause License (GPL-3.0兼容)
+   - 用途：自动化GUI操作
+
+9. psutil (BSD License)
+   - 许可证：BSD 3-Clause License (GPL-3.0兼容)
+   - 用途：系统进程监控
+
+10. comtypes (MIT License)
+    - 许可证：MIT License (GPL-3.0兼容)
+    - 用途：COM接口
+
+11. pywin32 (PSF License)
+    - 许可证：Python Software Foundation License (GPL-3.0兼容)
+    - 用途：Windows API接口
+
+其他依赖 / Other Dependencies:
+------------------------------
+- lxml: BSD License (GPL-3.0兼容)
+- werkzeug: BSD License (GPL-3.0兼容)
+- filelock: Unlicense (GPL-3.0兼容)
+- typing-extensions: PSF License (GPL-3.0兼容)
+
+文档阅读功能依赖 / Document Reading Dependencies:
+===============================================
+（用于解析用户发来的 PDF / Word / Excel / PPT，见 wechatbot/documents.py）
+
+- pypdf: BSD 3-Clause License (GPL-3.0兼容)
+  - 用途：PDF 文本抽取
+- python-docx: MIT License (GPL-3.0兼容)
+  - 用途：Word (.docx) 段落与表格抽取
+- openpyxl: MIT License (GPL-3.0兼容)
+  - 用途：Excel (.xlsx) 工作表读取
+- python-pptx: MIT License (GPL-3.0兼容)
+  - 用途：PowerPoint (.pptx) 幻灯片文本抽取
+
+说明：以上均为可选依赖。若未安装，对应格式会降级为「无法解析」提示，
+不影响机器人其余功能运行。
+
+许可证兼容性说明 / License Compatibility Notes:
+=============================================
+- 所有列出的依赖库许可证均与GPL-3.0兼容
+- BSD、MIT、Apache 2.0许可证都是允许性许可证，可以与GPL-3.0组合使用
+- 本项目作为整体遵循GPL-3.0许可证
+- 用户在重新分发时需要遵循GPL-3.0的所有条款
+
+更新日期：2025年9月
+维护者：iwyxdxl
+
+注意：本文件应在依赖更新时同步更新，以确保许可证信息的准确性。
