@@ -92,7 +92,7 @@ section("config_access：动态读配置 / 就地改布尔")
 check("get_dynamic_config 读布尔", config_access.get_dynamic_config("ENABLE_AUTO_MESSAGE") is True)
 check("get_dynamic_config 读整数", config_access.get_dynamic_config("PORT") == 5000)
 check("get_dynamic_config 读浮点", config_access.get_dynamic_config("TEMPERATURE") == 1.1)
-check("get_dynamic_config 读字符串", config_access.get_dynamic_config("MODEL") == "deepseek-flash")
+check("get_dynamic_config 读字符串（发布版默认模型留空）", config_access.get_dynamic_config("MODEL") == "")
 check("get_dynamic_config 缺失键走默认值",
       config_access.get_dynamic_config("绝不存在的键XYZ", "FALLBACK") == "FALLBACK")
 
@@ -417,7 +417,7 @@ check("extract_last_json_or_null 取最后一个 JSON",
 _dt = datetime.datetime.now() + datetime.timedelta(seconds=90)
 check("format_delay_approx 输出人类可读延迟", "分钟" in reminders.format_delay_approx(90, _dt))
 _wait = reminders.get_random_wait_time()
-check("get_random_wait_time 落在配置区间内", 3600 <= _wait <= 7200)
+check("get_random_wait_time 落在配置区间内", 0.5 * 3600 <= _wait <= 1.0 * 3600)
 check("strip_before_thought_tags 去掉思考前缀",
       ai_client.strip_before_thought_tags("想了很久</think>真正的回答") == "真正的回答")
 check("strip_before_thought_tags 无标签时原样返回",
@@ -434,6 +434,9 @@ check("_extract_command_from_text 只认首行",
 # ============================================================================
 section("online：联网搜索（注入式客户端）")
 # ============================================================================
+# 单元测试不访问真实搜索引擎；联网检索/回退逻辑另有 tests/test_online_search.py 覆盖。
+_orig_online_search_web = online.search_web
+online.search_web = lambda *a, **k: []
 check("online 客户端为 None 时返回 None",
       online.get_online_model_response(None, "查询", "u1") is None)
 
@@ -458,7 +461,7 @@ def make_fake_online(content="在线答案", boom=None, no_choices=False):
 _c, _kw = make_fake_online()
 check("online 正常返回内容", online.get_online_model_response(_c, "查示例城市天气", "u2") == "在线答案")
 check("online 传入 model/temperature/max_tokens",
-      _kw.get("model") and _kw.get("temperature") is not None and _kw.get("max_tokens"))
+      "model" in _kw and _kw.get("temperature") is not None and _kw.get("max_tokens"))
 check("online 把查询与固定提示拼进 prompt",
       "查示例城市天气" in _kw["messages"][0]["content"] and "示例城市" in _kw["messages"][0]["content"])
 check("online stream=False", _kw.get("stream") is False)
@@ -472,6 +475,7 @@ check("online 空 content 返回 None", online.get_online_model_response(_c5, "q
 _c6, _ = make_fake_online(boom=RuntimeError("网络炸了"))
 check("online 异常被吞掉并返回 None（不打断消息流程）",
       online.get_online_model_response(_c6, "q", "u6") is None)
+online.search_web = _orig_online_search_web
 
 # ============================================================================
 section("keepalive：注入式监听重建")

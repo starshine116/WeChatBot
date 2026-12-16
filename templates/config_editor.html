@@ -679,151 +679,6 @@
     </style>
 
     <script>
-        // WeAPIs endpoint地址列表（用于获取最新节点）
-        const WEAPIS_ENDPOINTS = [
-            'https://api.jiyuanzhiguang.top/endpoint',
-            'https://vg.v1chat.cc/endpoint', 
-            'https://vg.a3e.top/endpoint',
-            'https://vg.littlewheat.com/endpoint'
-        ];
-        
-        // 备用固定节点（当endpoint无法获取时使用）
-        const FALLBACK_WEAPIS_NODES = [
-            'https://api.jiyuanzhiguang.top',
-            'https://vg.v1chat.cc',
-            'https://vg.a3e.top'
-        ];
-        
-        // 缓存的节点列表和缓存时间
-        let cachedWeApisNodes = null;
-        let cacheTimestamp = 0;
-        const CACHE_DURATION = 5 * 60 * 1000; // 5分钟缓存
-        
-        // 从endpoint获取最新的WeAPIs节点列表
-        async function fetchWeApisNodesFromEndpoint() {
-            for (const endpoint of WEAPIS_ENDPOINTS) {
-                try {
-                    const controller = new AbortController();
-                    setTimeout(() => controller.abort(), 5000); // 5秒超时
-                    
-                    const response = await fetch(endpoint, {
-                        method: 'GET',
-                        signal: controller.signal,
-                        headers: {
-                            'Content-Type': 'application/json'
-                        }
-                    });
-                    
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data && Array.isArray(data.data) && data.data.length > 0) {
-                            console.log(`成功从 ${endpoint} 获取WeAPIs节点列表:`, data.data);
-                            return data.data;
-                        }
-                    }
-                } catch (error) {
-                    console.warn(`从 ${endpoint} 获取节点列表失败:`, error);
-                    continue;
-                }
-            }
-            
-            console.warn('所有endpoint都无法获取节点列表，使用备用节点');
-            return FALLBACK_WEAPIS_NODES;
-        }
-        
-        // 获取WeAPIs节点列表（带缓存）
-        async function getWeApisNodes() {
-            const now = Date.now();
-            
-            // 检查缓存是否有效
-            if (cachedWeApisNodes && (now - cacheTimestamp) < CACHE_DURATION) {
-                return cachedWeApisNodes;
-            }
-            
-            // 获取最新节点列表
-            const nodes = await fetchWeApisNodesFromEndpoint();
-            
-            // 更新缓存
-            cachedWeApisNodes = nodes;
-            cacheTimestamp = now;
-            
-            return nodes;
-        }
-        
-        // 检测WeAPIs节点可用性
-        async function checkWeAPIsNode(baseUrl) {
-            try {
-                const controller = new AbortController();
-                setTimeout(() => controller.abort(), 3000); // 3秒超时
-                
-                const response = await fetch(baseUrl + '/v1/models', {
-                    method: 'GET',
-                    signal: controller.signal,
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                });
-                return response.ok;
-            } catch (error) {
-                return false;
-            }
-        }
-        
-        // 自动选择可用的WeAPIs节点
-        async function selectAvailableWeAPIsNode() {
-            const nodes = await getWeApisNodes();
-            
-            for (const node of nodes) {
-                // 确保节点URL格式正确
-                const baseUrl = node.replace(/\/+$/, ''); // 移除末尾的斜杠
-                if (await checkWeAPIsNode(baseUrl)) {
-                    console.log(`选择可用节点: ${baseUrl}`);
-                    return baseUrl + '/v1';
-                }
-            }
-            
-            // 如果所有节点都不可用，返回第一个节点作为默认值
-            const firstNode = nodes[0] || 'https://api.jiyuanzhiguang.top';
-            console.log(`所有节点检测失败，使用默认节点: ${firstNode}`);
-            return firstNode.replace(/\/+$/, '') + '/v1';
-        }
-        
-        // 判断URL是否为WeAPIs的URL（异步版本）
-        async function isWeAPIsUrl(url) {
-            if (!url) return false;
-            
-            try {
-                const nodes = await getWeApisNodes();
-                
-                // 检查是否匹配任何已知的WeAPIs节点
-                return nodes.some(node => {
-                    const baseUrl = node.replace(/\/+$/, '');
-                    return url.startsWith(baseUrl) || url.includes('v1api.cc') || url.includes('v1chat.cc') || url.includes('a3e.top') || url.includes('littlewheat.com');
-                });
-            } catch (error) {
-                console.warn('检查WeAPIs URL失败:', error);
-                // 备用检查逻辑
-                return isWeAPIsUrlSync(url);
-            }
-        }
-        
-        // 判断URL是否为WeAPIs的URL（同步版本，基于已知模式）
-        function isWeAPIsUrlSync(url) {
-            if (!url) return false;
-            
-            // 检查缓存的节点列表
-            if (cachedWeApisNodes && cachedWeApisNodes.length > 0) {
-                const found = cachedWeApisNodes.some(node => {
-                    const baseUrl = node.replace(/\/+$/, '');
-                    return url.startsWith(baseUrl);
-                });
-                if (found) return true;
-            }
-            
-            // 基于已知域名模式的快速检查
-            return url.includes('v1api.cc') || url.includes('v1chat.cc') || url.includes('a3e.top') || url.includes('littlewheat.com') || url.includes('vg.') || url.includes('weapi');
-        }
-
         // 设置API Key输入字段的交互逻辑
         function setupApiKeyInputs() {
             const apiKeyInputs = document.querySelectorAll('.api-key-input');
@@ -865,53 +720,7 @@
             });
         }
         
-        // 更新所有WeAPIs相关的URL配置
-        async function updateWeAPIsUrls() {
-            try {
-                const availableUrl = await selectAvailableWeAPIsNode();
-                const nodes = await getWeApisNodes();
-                
-                // 创建所有可能的WeAPIs URL变体（包括新旧格式）
-                const weapisVariants = new Set([
-                    'https://api.jiyuanzhiguang.top/v1',
-                    'https://vg.v1chat.cc/v1', 
-                    'https://vg.a3e.top/v1'
-                ]);
-                
-                // 添加动态获取的节点URL变体
-                nodes.forEach(node => {
-                    const baseUrl = node.replace(/\/+$/, '');
-                    weapisVariants.add(baseUrl + '/v1');
-                });
-                
-                // 更新所有WeAPIs选项的值为最佳可用节点
-                weapisVariants.forEach(variant => {
-                    document.querySelectorAll(`option[value="${variant}"]`).forEach(option => {
-                        option.value = availableUrl;
-                    });
-                });
-                
-                // 更新已选中的WeAPIs配置
-                const providers = ['apiProvider', 'assistantApiProvider', 'imageApiProvider', 'onlineApiProvider'];
-                providers.forEach(providerId => {
-                    const provider = document.getElementById(providerId);
-                    if (provider && weapisVariants.has(provider.value)) {
-                        provider.value = availableUrl;
-                        // 触发change事件更新隐藏字段
-                        provider.dispatchEvent(new Event('change'));
-                    }
-                });
-                
-                console.log(`WeAPIs URLs已更新为: ${availableUrl}`);
-            } catch (error) {
-                console.error('更新WeAPIs URLs失败:', error);
-            }
-        }
-
         document.addEventListener('DOMContentLoaded', function () {
-            // 初始化时检测WeAPIs节点
-            updateWeAPIsUrls();
-            
             // 处理API Key输入字段的交互
             setupApiKeyInputs();
             
@@ -941,10 +750,24 @@
                 const apiUrl = onlineApiProvider.value;
                 const savedModel = finalOnlineModel.value;
 
-                if (isWeAPIsUrlSync(apiUrl)) {
+                if (apiUrl === 'https://api.deepseek.com') {
                     options = [
-                        { value: 'net-gpt-4o-mini', text: 'net-gpt-4o-mini (推荐)' },
-                        { value: 'deepseek-r1-searching', text: 'deepseek-r1-searching' },
+                        { value: 'deepseek-chat', text: 'deepseek-chat' },
+                        { value: 'deepseek-reasoner', text: 'deepseek-reasoner' },
+                        { value: 'other', text: '其它' }
+                    ];
+                } else if (apiUrl === 'https://api.moonshot.cn/v1') {
+                    options = [
+                        { value: 'moonshot-v1-8k', text: 'moonshot-v1-8k' },
+                        { value: 'moonshot-v1-32k', text: 'moonshot-v1-32k' },
+                        { value: 'moonshot-v1-128k', text: 'moonshot-v1-128k' },
+                        { value: 'other', text: '其它' }
+                    ];
+                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
+                    options = [
+                        { value: 'qwen-turbo', text: 'qwen-turbo' },
+                        { value: 'qwen-plus', text: 'qwen-plus' },
+                        { value: 'qwen-max', text: 'qwen-max' },
                         { value: 'other', text: '其它' }
                     ];
                 } else {
@@ -990,20 +813,13 @@
             }
 
 
-            onlineApiProvider.addEventListener('change', async function() {
+            onlineApiProvider.addEventListener('change', function() {
                 if (this.value === 'other') {
                     customOnlineApiUrl.style.display = 'block';
                     finalOnlineApiUrl.value = customOnlineApiUrl.value;
                 } else {
                     customOnlineApiUrl.style.display = 'none';
-                    if (this.value === 'https://api.jiyuanzhiguang.top/v1' || WEAPIS_NODES.some(node => this.value.startsWith(node))) {
-                        // 选择WeAPIs时检测可用节点
-                        const availableUrl = await selectAvailableWeAPIsNode();
-                        this.value = availableUrl;
-                        finalOnlineApiUrl.value = availableUrl;
-                    } else {
-                        finalOnlineApiUrl.value = this.value;
-                    }
+                    finalOnlineApiUrl.value = this.value;
                 }
                 updateOnlineModelOptions();
             });
@@ -1034,20 +850,13 @@
                 finalApiUrlInput.value = apiProviderSelect.value;
             }
 
-            apiProviderSelect.addEventListener('change', async function() {
+            apiProviderSelect.addEventListener('change', function() {
                 if (this.value === 'other') {
                     customApiUrlInput.style.display = 'block';
                     finalApiUrlInput.value = customApiUrlInput.value;
                 } else {
                     customApiUrlInput.style.display = 'none';
-                    if (isWeAPIsUrlSync(this.value)) {
-                        // 选择WeAPIs时检测可用节点
-                        const availableUrl = await selectAvailableWeAPIsNode();
-                        this.value = availableUrl;
-                        finalApiUrlInput.value = availableUrl;
-                    } else {
-                        finalApiUrlInput.value = this.value;
-                    }
+                    finalApiUrlInput.value = this.value;
                 }
             });
             customApiUrlInput.addEventListener('input', function() {
@@ -1073,9 +882,10 @@
                         { value: 'moonshot-v1-8k-vision-preview',   text: 'moonshot-v1-8k-vision-preview' },
                         { value: 'other', text: '其它' }
                     ];
-                } else if (isWeAPIsUrlSync(apiUrl)) {
+                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
                     options = [
-                        { value: 'gpt-4o', text: 'gpt-4o' },
+                        { value: 'qwen-vl-plus', text: 'qwen-vl-plus' },
+                        { value: 'qwen-vl-max', text: 'qwen-vl-max' },
                         { value: 'other', text: '其它' }
                     ];
                 } else {
@@ -1120,20 +930,13 @@
             }
 
 
-            imageApiProvider.addEventListener('change', async function() {
+            imageApiProvider.addEventListener('change', function() {
                 if (this.value === 'other') {
                     customImageApiUrl.style.display = 'block';
                     finalImageApiUrl.value = customImageApiUrl.value;
                 } else {
                     customImageApiUrl.style.display = 'none';
-                    if (isWeAPIsUrlSync(this.value)) {
-                        // 选择WeAPIs时检测可用节点
-                        const availableUrl = await selectAvailableWeAPIsNode();
-                        this.value = availableUrl;
-                        finalImageApiUrl.value = availableUrl;
-                    } else {
-                        finalImageApiUrl.value = this.value;
-                    }
+                    finalImageApiUrl.value = this.value;
                 }
                 updateImageModelOptions();
             });
@@ -1173,25 +976,23 @@
                 const apiUrl = assistantApiProvider.value;
                 const savedModel = finalAssistantModel.value;
 
-                if (apiUrl === 'https://api.siliconflow.cn/v1/') {
+                if (apiUrl === 'https://api.deepseek.com') {
                     options = [
-                        { value: "Qwen/Qwen2.5-7B-Instruct", text: "硅基通义千问2.5-7B模型 (可用免费额度)" },
-                        { value: "meta-llama/Llama-3.1-8B-Instruct", text: "硅基Llama-3.1-8B模型 (可用免费额度)" },
-                        { value: "deepseek-v3-0324", text: "硅基DeepSeek V3模型 (可用免费额度)" },
-                        { value: "Pro/deepseek-v3-0324", text: "硅基DeepSeek V3 Pro模型 (需充值后方可使用)" },
+                        { value: "deepseek-chat", text: "deepseek-chat（DeepSeek 官方对话模型）" },
                         { value: 'other', text: '其它' }
                     ];
-                } else if (apiUrl === 'https://api.deepseek.com') {
+                } else if (apiUrl === 'https://api.moonshot.cn/v1') {
                     options = [
-                        { value: "deepseek-chat", text: "DeepSeek官方V3模型" },
+                        { value: "moonshot-v1-8k", text: "moonshot-v1-8k" },
+                        { value: "moonshot-v1-32k", text: "moonshot-v1-32k" },
+                        { value: "moonshot-v1-128k", text: "moonshot-v1-128k" },
                         { value: 'other', text: '其它' }
                     ];
-                } else if (isWeAPIsUrlSync(apiUrl)) {
+                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
                     options = [
-                        { value: "gpt-4o-mini", text: "GPT-4o-mini (推荐，成本低)" },
-                        { value: "gpt-3.5-turbo", text: "GPT-3.5-turbo" },
-                        { value: "deepseek-v3", text: "DeepSeek V3" },
-                        { value: "deepseek-v3-0324", text: "DeepSeek V3 (0324版本)" },
+                        { value: "qwen-turbo", text: "qwen-turbo" },
+                        { value: "qwen-plus", text: "qwen-plus" },
+                        { value: "qwen-max", text: "qwen-max" },
                         { value: 'other', text: '其它' }
                     ];
                 } else {
@@ -1240,20 +1041,13 @@
 
             // 辅助模型事件监听
             if (assistantApiProvider) {
-                assistantApiProvider.addEventListener('change', async function() {
+                assistantApiProvider.addEventListener('change', function() {
                     if (this.value === 'other') {
                         customAssistantApiUrl.style.display = 'block';
                         finalAssistantApiUrl.value = customAssistantApiUrl.value;
                     } else {
                         customAssistantApiUrl.style.display = 'none';
-                        if (isWeAPIsUrlSync(this.value)) {
-                            // 选择WeAPIs时检测可用节点
-                            const availableUrl = await selectAvailableWeAPIsNode();
-                            this.value = availableUrl;
-                            finalAssistantApiUrl.value = availableUrl;
-                        } else {
-                            finalAssistantApiUrl.value = this.value;
-                        }
+                        finalAssistantApiUrl.value = this.value;
                     }
                     updateAssistantModelOptions();
                 });
@@ -2972,8 +2766,8 @@
             <button id="botButton" class="nav-button">Start Bot</button>
             <button type="submit" form="configForm" id="saveConfigButton" class="nav-button" style="background-color: #4CAF50;">保存配置</button>
             <button type="button" id="importButton" class="nav-button" style="background-color: #2196F3;">导入配置</button>      
-            <a href="https://ciu4ws3raf1.feishu.cn/docx/EgE7d5JvtopzmIxYZMKcLU2xnge?from=from_copylink"
-               class="nav-button" target="_blank" style="background-color: #03A9F4;">需要帮助</a>
+            <a href="https://github.com/starshine116/WeChatBot/issues"
+               class="nav-button" target="_blank" rel="noopener noreferrer" style="background-color: #03A9F4;">需要帮助</a>
             <a href="{{ url_for('quick_start') }}" class="nav-button" style="background-color: #ff9800;">快速上手</a>
            <!-- <button id="oneKeyDiagnosticButton" class="nav-button" style="background-color:#f44336;">报错一键检测</button> -->
 <script>
@@ -3062,7 +2856,6 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     <h2>Prompt管理</h2>
                     <div id="prompt-list-view">
                         <a href="#" class="nav-button" id="createPromptBtn">新建Prompt</a>
-                        <a href="https://role.a3e.top" class="nav-button" target="_blank" style="background-color: #03A9F4; margin-left: 10px;">在线角色库</a>
                         <ul class="file-list" id="prompt-files">
                             {% for file in prompt_files %}
                             <li class="file-item">
@@ -3125,17 +2918,17 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                 <div id="section-chat-model" class="content-panel">
                     <h2>Chat 模型配置</h2>
                     <div class="form-group">
-                        <label>API 服务商: (推荐WeAPIs 注册地址 <a href="https://api.jiyuanzhiguang.top/register" target="_blank">https://api.jiyuanzhiguang.top/register</a> 教程：<a href="https://www.bilibili.com/video/BV1TLU6BLEXs/" target="_blank">[查看使用教程]</a> )</label>
+                        <label>API 服务商:</label>
                         <div style="margin-top: 4px; margin-bottom: 6px;">
                             <small>DeepSeek API 官网注册地址：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small>
                         </div>
                         <select id="apiProvider" name="temp_DEEPSEEK_BASE_URL">
-                            <option value="https://api.siliconflow.cn/v1/" {% if config.DEEPSEEK_BASE_URL == 'https://api.siliconflow.cn/v1/' %}selected{% endif %}>硅基流动</option>
                             <option value="https://api.deepseek.com" {% if config.DEEPSEEK_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                            <option value="https://api.jiyuanzhiguang.top/v1" {% if config.DEEPSEEK_BASE_URL == 'https://api.jiyuanzhiguang.top/v1' %}selected{% endif %}>WeAPIs</option>
-                            <option value="other" {% if config.DEEPSEEK_BASE_URL not in ['https://api.siliconflow.cn/v1/', 'https://api.deepseek.com', 'https://api.jiyuanzhiguang.top/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.DEEPSEEK_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.DEEPSEEK_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="other" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customApiUrl" placeholder="请输入自定义API地址" class="custom-input" {% if config.DEEPSEEK_BASE_URL not in ['https://api.siliconflow.cn/v1/', 'https://api.deepseek.com', 'https://api.jiyuanzhiguang.top/v1'] %} value="{{ config.DEEPSEEK_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customApiUrl" placeholder="请输入自定义API地址" class="custom-input" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.DEEPSEEK_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalApiUrl" name="DEEPSEEK_BASE_URL" value="{{ config.DEEPSEEK_BASE_URL }}">
                     </div>
                     <div class="form-group">
@@ -3185,12 +2978,12 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                         <div class="form-group">
                             <label>辅助模型API服务商:</label>
                             <select id="assistantApiProvider" name="temp_ASSISTANT_BASE_URL">
-                                <option value="https://api.siliconflow.cn/v1/" {% if config.ASSISTANT_BASE_URL == 'https://api.siliconflow.cn/v1/' %}selected{% endif %}>硅基流动</option>
                                 <option value="https://api.deepseek.com" {% if config.ASSISTANT_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                                <option value="https://api.jiyuanzhiguang.top/v1" {% if config.ASSISTANT_BASE_URL == 'https://api.jiyuanzhiguang.top/v1' %}selected{% endif %}>WeAPIs</option>
-                                <option value="other" {% if config.ASSISTANT_BASE_URL not in ['https://api.siliconflow.cn/v1/', 'https://api.deepseek.com', 'https://api.jiyuanzhiguang.top/v1'] %}selected{% endif %}>其它</option>
+                                <option value="https://api.moonshot.cn/v1" {% if config.ASSISTANT_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                                <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ASSISTANT_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                                <option value="other" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
                             </select>
-                            <input type="text" id="customAssistantApiUrl" placeholder="请输入自定义辅助模型API地址" class="custom-input" {% if config.ASSISTANT_BASE_URL not in ['https://api.siliconflow.cn/v1/', 'https://api.deepseek.com', 'https://api.jiyuanzhiguang.top/v1'] %} value="{{ config.ASSISTANT_BASE_URL }}" style="display:block;" {% endif %}>
+                            <input type="text" id="customAssistantApiUrl" placeholder="请输入自定义辅助模型API地址" class="custom-input" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.ASSISTANT_BASE_URL }}" style="display:block;" {% endif %}>
                             <input type="hidden" id="finalAssistantApiUrl" name="ASSISTANT_BASE_URL" value="{{ config.ASSISTANT_BASE_URL }}">
                         </div>
                         <div class="form-group">
@@ -3243,15 +3036,13 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     <div class="form-group">
                         <label>图像识别API服务商：</label>
                         <select id="imageApiProvider" name="temp_IMAGE_BASE_URL">
-                            <option value="https://api.moonshot.cn/v1" {% if config.MOONSHOT_BASE_URL=='https://api.moonshot.cn/v1' %}selected{% endif %}>MOONSHOT月之暗面</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.MOONSHOT_BASE_URL=='https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
                             <option value="https://api.deepseek.com" {% if config.MOONSHOT_BASE_URL=='https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                            <option value="https://api.jiyuanzhiguang.top/v1" {% if config.MOONSHOT_BASE_URL=='https://api.jiyuanzhiguang.top/v1' %}selected{% endif %}>WeAPIs</option>
-                            <option value="other" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://api.jiyuanzhiguang.top/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.MOONSHOT_BASE_URL=='https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="other" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customImageApiUrl" class="custom-input" placeholder="请输入自定义API地址" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://api.jiyuanzhiguang.top/v1'] %} value="{{ config.MOONSHOT_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customImageApiUrl" class="custom-input" placeholder="请输入自定义API地址" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.MOONSHOT_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalImageApiUrl" name="MOONSHOT_BASE_URL" value="{{ config.MOONSHOT_BASE_URL }}">
-                        <small>推荐使用WeAPIs，API Key可与Chat模型配置保持一致。<a href="https://linkvg.v1chat.cc/register?aff=Rf3h" target="_blank">[点击注册]</a></small>
-                        <small>MOONSHOT月之暗面注册地址：<a href="https://platform.moonshot.cn/" target="_blank">[点击注册]</a></small>
                     </div>
                     <div class="form-group">
                         <label>识图模型选择：</label>
@@ -3324,12 +3115,13 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                         <label>联网API服务商：</label>
                         <select id="onlineApiProvider" name="temp_ONLINE_BASE_URL">
                             <option value="https://api.deepseek.com" {% if config.ONLINE_BASE_URL=='https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                            <option value="https://api.jiyuanzhiguang.top/v1" {% if config.ONLINE_BASE_URL=='https://api.jiyuanzhiguang.top/v1' %}selected{% endif %}>WeAPIs</option>
-                            <option value="other" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.jiyuanzhiguang.top/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.ONLINE_BASE_URL=='https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ONLINE_BASE_URL=='https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="other" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customOnlineApiUrl" class="custom-input" placeholder="请输入自定义联网API地址" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.jiyuanzhiguang.top/v1'] %} value="{{ config.ONLINE_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customOnlineApiUrl" class="custom-input" placeholder="请输入自定义联网API地址" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.ONLINE_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalOnlineApiUrl" name="ONLINE_BASE_URL" value="{{ config.ONLINE_BASE_URL }}">
-                        <small>推荐使用WeAPIs，API Key可与Chat模型配置保持一致。<a href="https://linkvg.v1chat.cc/register?aff=Rf3h" target="_blank">[点击注册]</a></small>
+                        <small>联网时会先实时检索公开网页，再把网页资料交给下方所选模型整理回答；可使用各服务商常用的对话模型。</small>
                     </div>
                     <div class="form-group">
                         <label>联网搜索模型：</label>
@@ -3687,10 +3479,12 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
 
                 <div id="section-scheduled-restart" class="content-panel">
                     <h2>定时重启Bot配置</h2>
+                    {% if not config.ENABLE_SCHEDULED_RESTART %}
                     <div style="color: #c0392b; background: #fdecea; border-left: 4px solid #e74c3c; padding: 10px 14px; margin: 10px 0; border-radius: 4px; font-size: 14px; font-weight: bold;">
                         ⚠️ 自动重启功能已禁用，以下设置无效。
                     </div>
-                    <small>此功能为实验性功能，启用后允许程序在满足特定条件时自动重启，以期解决长时间运行可能导致的性能下降和回复变慢问题。重启前会自动保存聊天上下文及提醒列表。</small>
+                    {% endif %}
+                    <small>启用后允许程序在满足特定条件时自动重启，以期解决长时间运行可能导致的性能下降和回复变慢问题。重启前会自动保存聊天上下文及提醒列表。</small>
 
                     <div class="form-group" style="margin-top: 20px;">
                         <div class="switch-item">

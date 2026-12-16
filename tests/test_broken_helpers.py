@@ -209,7 +209,7 @@ def test_emoji(bot):
     calls = []
     original = bot.handle_wxauto_message
 
-    def fake_handler(msg, who):
+    def fake_handler(msg, who, arrived_at=None):
         calls.append((msg, who))
         return "handled"
 

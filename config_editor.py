@@ -50,6 +50,14 @@ app = Flask(__name__)
 # 项目根目录
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# 仅保留常见官方 API 服务商；第三方中转站不再内置。
+OFFICIAL_API_PROVIDERS = {
+    'deepseek_official': ('DeepSeek官方API', 'https://api.deepseek.com'),
+    'kimi': ('Kimi（月之暗面）', 'https://api.moonshot.cn/v1'),
+    'qwen': ('通义千问（Qwen）', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+}
+OFFICIAL_PROVIDER_URL_TO_KEY = {url: key for key, (_, url) in OFFICIAL_API_PROVIDERS.items()}
+
 # --- 启动引导：把工作目录固定到项目根 ---
 # 代码里仍有若干相对路径（如 'prompts'、以及 bot.py 侧的 chat_contexts.json 等）。
 # 从计划任务/服务或别的目录启动时 cwd 可能不是项目目录，会表现为
@@ -759,7 +767,7 @@ def quick_start():
             config = parse_config()
             new_values = {}
 
-            api_provider = request.form.get('quick_start_api_provider', 'weapis')
+            api_provider = request.form.get('quick_start_api_provider', 'deepseek_official')
             api_key_raw = request.form.get('quick_start_api_key', '').strip()
             
             # 处理API Key，如果是隐藏版本则保持原值
@@ -768,52 +776,30 @@ def quick_start():
             else:
                 api_key = api_key_raw
 
-            keys_to_clear_for_non_weapis = [
-                'MOONSHOT_API_KEY', 'ONLINE_API_KEY',
-                'MOONSHOT_BASE_URL', 'ONLINE_BASE_URL',
-                'MOONSHOT_MODEL', 'ONLINE_MODEL'
-            ]
-
-            if api_provider == 'weapis':
-                if api_key:
-                    new_values['DEEPSEEK_API_KEY'] = api_key
-                    new_values['MOONSHOT_API_KEY'] = api_key
-                    new_values['ONLINE_API_KEY'] = api_key
-                new_values['DEEPSEEK_BASE_URL'] = 'https://api.jiyuanzhiguang.top/v1'
-                new_values['MOONSHOT_BASE_URL'] = 'https://api.jiyuanzhiguang.top/v1'
-                new_values['ONLINE_BASE_URL'] = 'https://api.jiyuanzhiguang.top/v1'
-                new_values['MOONSHOT_MODEL'] = 'gpt-4o'
-                new_values['ONLINE_MODEL'] = 'net-gpt-4o-mini'
-                if not config.get('MODEL','').strip():
-                    new_values['MODEL'] = 'deepseek-v3-0324'
-                new_values['ENABLE_ONLINE_API'] = 'ENABLE_ONLINE_API' in request.form
-            
+            if api_provider in OFFICIAL_API_PROVIDERS:
+                new_values['DEEPSEEK_BASE_URL'] = OFFICIAL_API_PROVIDERS[api_provider][1]
+            elif api_provider == 'other':
+                custom_base_url = request.form.get('quick_start_custom_base_url', '').strip()
+                if not custom_base_url:
+                    raise ValueError("请填写自定义 API Base URL")
+                new_values['DEEPSEEK_BASE_URL'] = custom_base_url
             else:
-                if api_provider == 'siliconflow':
-                    new_values['DEEPSEEK_BASE_URL'] = 'https://api.siliconflow.cn/v1/'
-                elif api_provider == 'deepseek_official':
-                    new_values['DEEPSEEK_BASE_URL'] = 'https://api.deepseek.com'
-                elif api_provider == 'other':
-                    custom_base_url = request.form.get('quick_start_custom_base_url', '').strip()
-                    if custom_base_url:
-                        new_values['DEEPSEEK_BASE_URL'] = custom_base_url
-                    else:
-                        new_values['DEEPSEEK_BASE_URL'] = ""
-                
-                if api_key:
-                    new_values['DEEPSEEK_API_KEY'] = api_key
-                
-                for key_to_clear in keys_to_clear_for_non_weapis:
-                    new_values[key_to_clear] = "" 
-                new_values['ENABLE_ONLINE_API'] = False
+                raise ValueError(f"不支持的服务商: {api_provider}")
 
-            nicknames = request.form.getlist('nickname')
-            prompt_files_form = request.form.getlist('prompt_file')
-            new_values['LISTEN_LIST'] = [
-                [nick.strip(), pf.strip()]
-                for nick, pf in zip(nicknames, prompt_files_form)
-                if nick.strip() and pf.strip()
-            ]
+            if api_key:
+                new_values['DEEPSEEK_API_KEY'] = api_key
+
+            # 快速上手页只配置 Chat 的主服务商；识图、辅助模型、联网搜索的
+            # provider/key/model 留待完整配置页分别设置，不能被这里误清空。
+            # 页面没有 Prompt 可绑定时不覆盖已有用户列表（避免误清空）。
+            if request.form.get('quick_start_no_prompts') != '1':
+                nicknames = request.form.getlist('nickname')
+                prompt_files_form = request.form.getlist('prompt_file')
+                new_values['LISTEN_LIST'] = [
+                    [nick.strip(), pf.strip()]
+                    for nick, pf in zip(nicknames, prompt_files_form)
+                    if nick.strip() and pf.strip()
+                ]
             new_values['ENABLE_AUTO_MESSAGE'] = 'ENABLE_AUTO_MESSAGE' in request.form
             # 快速配置页的“主动消息由 AI 自行判定”开关（未出现在表单中时保持原值，避免误关）
             if 'ENABLE_AUTO_MESSAGE_AI_JUDGE' in request.form:
@@ -832,24 +818,14 @@ def quick_start():
             os.makedirs(prompt_files_dir)
         prompt_files_list = [f[:-3] for f in os.listdir(prompt_files_dir) if f.endswith('.md')]
         
-        current_api_provider = 'weapis'
+        current_api_provider = 'deepseek_official'
         current_custom_base_url = ''
-        
-        deepseek_url = config.get('DEEPSEEK_BASE_URL', '')
-        
-        is_weapis_setup = (
-            deepseek_url == 'https://api.jiyuanzhiguang.top/v1' and
-            config.get('MOONSHOT_BASE_URL') == 'https://api.jiyuanzhiguang.top/v1' and
-            config.get('ONLINE_BASE_URL') == 'https://api.jiyuanzhiguang.top/v1'
-        )
 
-        if is_weapis_setup:
-            current_api_provider = 'weapis'
-        elif deepseek_url == 'https://api.siliconflow.cn/v1/':
-            current_api_provider = 'siliconflow'
-        elif deepseek_url == 'https://api.deepseek.com':
-            current_api_provider = 'deepseek_official'
-        elif deepseek_url and deepseek_url != 'https://api.jiyuanzhiguang.top/v1': 
+        deepseek_url = config.get('DEEPSEEK_BASE_URL', '')
+
+        if deepseek_url in OFFICIAL_PROVIDER_URL_TO_KEY:
+            current_api_provider = OFFICIAL_PROVIDER_URL_TO_KEY[deepseek_url]
+        elif deepseek_url and deepseek_url.strip():
             current_api_provider = 'other'
             current_custom_base_url = deepseek_url
 
@@ -2330,13 +2306,13 @@ def get_default_config():
     return {
         "LISTEN_LIST": [['微信名1', '角色1']],
         "DEEPSEEK_API_KEY": '',
-        "DEEPSEEK_BASE_URL": 'https://api.jiyuanzhiguang.top/v1',
+        "DEEPSEEK_BASE_URL": 'https://api.deepseek.com',
         "MODEL": '',
         "MAX_GROUPS": 5,
         "MAX_TOKEN": 2000,
         "TEMPERATURE": 1.1,
         "MOONSHOT_API_KEY": '',
-        "MOONSHOT_BASE_URL": 'https://api.jiyuanzhiguang.top/v1',
+        "MOONSHOT_BASE_URL": 'https://api.moonshot.cn/v1',
         "MOONSHOT_MODEL": '',
         "MOONSHOT_TEMPERATURE": 0.8,
         "ENABLE_IMAGE_RECOGNITION": True,
@@ -2385,7 +2361,7 @@ def get_default_config():
         "ALLOW_REMINDERS_IN_QUIET_TIME": True,
         "USE_VOICE_CALL_FOR_REMINDERS": False,
         "ENABLE_ONLINE_API": False,
-        "ONLINE_BASE_URL": 'https://api.jiyuanzhiguang.top/v1',
+        "ONLINE_BASE_URL": 'https://api.deepseek.com',
         "ONLINE_MODEL": '',
         "ONLINE_API_KEY": '',
         "ONLINE_API_TEMPERATURE": 0.7,
@@ -2401,7 +2377,7 @@ def get_default_config():
         "RESTART_INACTIVITY_MINUTES": 15,
         "REMOVE_PARENTHESES": False,
         "ENABLE_ASSISTANT_MODEL": False,
-        "ASSISTANT_BASE_URL": 'https://api.jiyuanzhiguang.top/v1',
+        "ASSISTANT_BASE_URL": 'https://api.deepseek.com',
         "ASSISTANT_MODEL": '',
         "ASSISTANT_API_KEY": '',
         "ASSISTANT_TEMPERATURE": 0.3,

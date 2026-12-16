@@ -1418,14 +1418,14 @@ def process_user_messages(user_id):
             # 1. 检测是否需要联网
             search_content = needs_online_search(merged_message, user_id)
             if search_content:
-                # 2. 如果需要，调用在线 API
+                # 2. 如果需要，进行真实网页检索并交给联网模型整理
                 logger.info(f"尝试为用户 {user_id} 执行在线搜索...")
-                merged_message = f"用户原始信息：\n{merged_message}\n\n需要进行联网搜索的信息：\n{search_content}"
-                online_info = get_online_model_response(online_client, merged_message, user_id)
+                online_info = get_online_model_response(online_client, search_content, user_id)
 
                 if online_info:
                     # 3. 如果成功获取在线信息，构建新的提示给主 AI
                     logger.info(f"成功获取在线信息，为用户 {user_id} 准备最终回复...")
+                    merged_message = f"用户原始信息：\n{merged_message}\n\n需要进行联网搜索的信息：\n{search_content}"
                     # 结合用户原始问题、在线信息，让主 AI 生成最终回复
                     # 注意：get_deepseek_response 会自动加载用户的 prompt 文件 (角色设定)
                     final_prompt = f"""
@@ -2669,38 +2669,34 @@ def needs_online_search(message: str, user_id: str) -> Optional[str]:
             logger.info(f"向主 AI 发送联网检测请求，用户: {user_id}，消息: '{message[:50]}...'")
             response = get_deepseek_response(detection_prompt, user_id=f"online_detection_{user_id}", store_context=False)
 
-        # 清理并判断响应
-        cleaned_response = response.strip()
-        if "</think>" in cleaned_response:
-            cleaned_response = cleaned_response.split("</think>", 1)[1].strip()
-        
-        if ENABLE_ASSISTANT_MODEL:
-            logger.info(f"辅助模型联网检测响应: '{cleaned_response}'")
-        else:
-            logger.info(f"主模型联网检测响应: '{cleaned_response}'")
+        cleaned_response = (response or "").strip()
 
-        if "不需要联网" in cleaned_response:
-            logger.info(f"用户 {user_id} 的消息不需要联网。")
-            return None
-        elif "需要联网" in cleaned_response:
-            # 提取需要搜索的内容
-            search_content = cleaned_response.split("\n", 1)[1].strip() if "\n" in cleaned_response else ""
-            if not search_content:
-                # AI 说需要联网但没有给出搜索内容，回退使用用户消息本身作为搜索内容
-                logger.warning(f"AI 判定需要联网但未给出搜索内容，回退使用原始消息。用户: {user_id}，响应: '{cleaned_response}'")
-                search_content = message
-            logger.info(f"检测到用户 {user_id} 的消息需要联网，搜索内容: '{search_content[:100]}'")
-            return search_content
+        if ENABLE_ASSISTANT_MODEL:
+            logger.info(f"辅助模型联网检测响应: '{cleaned_response[:300]}'")
         else:
-            logger.warning(f"无法解析联网检测响应，用户: {user_id}，响应: '{cleaned_response}'")
+            logger.info(f"主模型联网检测响应: '{cleaned_response[:300]}'")
+
+        # 兼容不同模型的回答格式（含 Markdown、思考标签、JSON、英文 Yes/No 等）；
+        # 模型回答格式异常时，带有明显时效特征的问题也会兜底尝试检索。
+        search_content = parse_search_decision(cleaned_response, message)
+        if search_content is None:
+            logger.info(f"用户 {user_id} 的消息不需要联网（或无法判定为非时效问题）。")
             return None
+        if search_content == message.strip():
+            logger.info(f"联网检测未提取独立检索词或无法解析，使用原始消息作为检索词。用户: {user_id}")
+        logger.info(f"检测到用户 {user_id} 的消息需要联网，检索词: '{search_content[:100]}'")
+        return search_content
 
     except Exception as e:
         logger.error(f"联网检测失败，用户: {user_id}，错误: {e}", exc_info=True)
-        return None  # 出错时默认不需要联网
+        # 检测模型临时失败时，对明显的实时问题仍按原始消息兜底检索，避免静默不联网。
+        if looks_like_realtime_query(message):
+            logger.warning(f"联网检测调用失败，但消息具有时效特征，回退检索原始消息。用户: {user_id}")
+            return message
+        return None
 
 # 联网搜索已迁至 wechatbot/online.py（本行由重构脚本插入）
-from wechatbot.online import get_online_model_response
+from wechatbot.online import get_online_model_response, parse_search_decision, looks_like_realtime_query
 
 # 内存监控已迁至 wechatbot/monitor.py（本行由重构脚本插入）
 from wechatbot.monitor import monitor_memory_usage

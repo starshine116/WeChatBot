@@ -14,27 +14,24 @@
 # 例如：LISTEN_LIST = [['微信名1', '角色1'],['微信名2', '角色2']]
 LISTEN_LIST = []
 
-# DeepSeek API 配置
+# Chat 模型 API 配置（变量名沿用 DEEPSEEK_，可填任意 OpenAI 兼容官方接口）
+# 常用官方地址：
+#   DeepSeek  ：https://api.deepseek.com
+#   Kimi      ：https://api.moonshot.cn/v1
+#   通义千问  ：https://dashscope.aliyuncs.com/compatible-mode/v1
 DEEPSEEK_API_KEY = ''
-# 硅基流动API注册地址，免费15元额度 https://cloud.siliconflow.cn/
 DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
 # 模型名称（默认留空，由用户自行搜索后填写）
 MODEL = ''
 # 用户和AI对话轮数
 MAX_GROUPS = 50
 
-# 如果要使用官方的API
-# DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
-# 官方API的V3模型
-# MODEL = 'deepseek-chat'
-
 # 回复最大token
 MAX_TOKEN = 5000
 # DeepSeek温度
 TEMPERATURE = 1.1
 
-# Moonshot AI配置（用于图片和表情包识别）
-# API申请https://platform.moonshot.cn/
+# 图片/表情包识别模型配置（变量名沿用 MOONSHOT_，支持 Kimi、Qwen-VL 等兼容接口）
 MOONSHOT_API_KEY = ''
 MOONSHOT_BASE_URL = ''
 MOONSHOT_MODEL = ''

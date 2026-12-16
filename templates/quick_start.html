@@ -314,12 +314,11 @@
             <div class="form-group">
                 <label for="quick_start_api_provider">API 服务商:</label>
                 <select id="quick_start_api_provider" name="quick_start_api_provider">
-                    <option value="weapis" {% if current_api_provider == 'weapis' %}selected{% endif %}>My_greatApis (推荐, 支持聊天/识图/联网)</option>
-                    <option value="siliconflow" {% if current_api_provider == 'siliconflow' %}selected{% endif %}>硅基流动 (仅聊天)</option>
-                    <option value="deepseek_official" {% if current_api_provider == 'deepseek_official' %}selected{% endif %}>DeepSeek官方 (仅聊天)</option>
-                    <option value="other" {% if current_api_provider == 'other' %}selected{% endif %}>其它 (仅聊天, 自定义URL)</option>
+                    <option value="deepseek_official" {% if current_api_provider == 'deepseek_official' %}selected{% endif %}>DeepSeek官方API</option>
+                    <option value="kimi" {% if current_api_provider == 'kimi' %}selected{% endif %}>Kimi（月之暗面）</option>
+                    <option value="qwen" {% if current_api_provider == 'qwen' %}selected{% endif %}>通义千问（Qwen）</option>
+                    <option value="other" {% if current_api_provider == 'other' %}selected{% endif %}>其它（自定义URL）</option>
                 </select>
-                <a href="https://api.jiyuanzhiguang.top/register" target="_blank" class="button-like secondary" id="weapis_register_link" style="margin-top: 10px; display: block; width: fit-content;">点击申请My_greatApis 密钥</a>
             </div>
 
             <div class="form-group" id="custom_base_url_group" style="display: none;">
@@ -331,16 +330,17 @@
                 <label for="quick_start_api_key">API Key:</label>
                 <input type="text" id="quick_start_api_key" name="quick_start_api_key" value="{{ config.DEEPSEEK_API_KEY or '' }}" placeholder="请输入 API Key" class="api-key-input">
                 <small class="api-key-hint">{{ "出于安全考虑，已隐藏完整API Key。如需修改，请直接输入新的API Key。" if "*" in (config.DEEPSEEK_API_KEY or '') else "" }}</small>
-                <small id="api_key_note">申请 My_greatApis 密钥后，聊天、图片识别、联网搜索功能将使用此 Key 和推荐配置。</small>
+                <small id="api_key_note">请输入所选服务商的 API Key。识图、联网搜索的模型与 Key 可在进入完整配置页后单独配置。</small>
             </div>
 
-            <div class="form-group" id="non_weapis_note" style="display: none;">
-                <small style="color: #dd6600; font-weight: bold;">提示: 您选择的AI服务商可能不支持识图模型和联网搜索模型，如需使用这些功能，请到详细配置页面单独设置。</small>
+            <div class="form-group" id="provider_hint">
+                <small style="color: #dd6600; font-weight: bold;">提示: 不同服务商支持的模型不同，识图模型与联网整理模型请在进入完整配置页后按需设置。</small>
             </div>
 
             <h2>2. 用户列表</h2>
             <div class="form-group">
                 <label>配置与机器人对话的用户及其角色 Prompt:</label>
+                {% if prompt_files %}
                 <div id="listen-list">
                     {% for item in config.LISTEN_LIST %}
                     <div class="entry">
@@ -356,6 +356,12 @@
                     {% endfor %}
                 </div>
                 <button type="button" onclick="addEntry()" class="add-user-btn">添加用户</button>
+                {% else %}
+                <input type="hidden" name="quick_start_no_prompts" value="1">
+                <div style="margin: 8px 0 12px; padding: 10px 12px; background: #fff8e1; border: 1px solid #ffe0a3; border-radius: 5px; color: #7a4b00;">
+                    当前还没有可用的 Prompt。先点击下方“保存并进入完整配置页面”，在左侧「Prompt管理」新建角色后再到「用户列表」添加监听对象即可；本页可以先完成 API 与功能开关设置。
+                </div>
+                {% endif %}
                 <small>
                     <strong>提示:</strong><br>
                     • "微信昵称/备注" 必须与微信中的完全一致<br>
@@ -365,20 +371,6 @@
             </div>
 
             <h2>3. 功能开关</h2>
-            <div id="online_search_switch_group">
-                <div class="form-group">
-                    <div class="switch-item">
-                        <label for="enable_online_api_switch"><b>联网搜索</b></label>
-                        <div class="switch">
-                            <label>
-                                <input type="checkbox" id="enable_online_api_switch" name="ENABLE_ONLINE_API" {% if config.ENABLE_ONLINE_API %}checked{% endif %}>
-                                <span class="slider"></span>
-                            </label>
-                        </div>
-                    </div>
-                    <small>允许机器人联网搜索信息以回答问题 (如天气、新闻)。</small>
-                </div>
-            </div>
             <div class="form-group">
                 <div class="switch-item">
                     <label for="enable_auto_message_switch"><b>主动消息</b></label>
@@ -490,11 +482,6 @@
             const apiProviderSelect = document.getElementById('quick_start_api_provider');
             const customBaseUrlGroup = document.getElementById('custom_base_url_group');
             const customBaseUrlInput = document.getElementById('quick_start_custom_base_url');
-            const apiKeyNote = document.getElementById('api_key_note');
-            const nonWeapisNote = document.getElementById('non_weapis_note');
-            const onlineSearchSwitchGroup = document.getElementById('online_search_switch_group');
-            const onlineApiSwitch = document.getElementById('enable_online_api_switch');
-            const weapisRegisterLink = document.getElementById('weapis_register_link');
             const apiKeyInput = document.getElementById('quick_start_api_key');
 
             function updateProviderUI() {
@@ -508,26 +495,7 @@
                     customBaseUrlInput.required = false;
                 }
 
-                if (selectedProvider === 'weapis') {
-                    apiKeyNote.textContent = '申请 My_greatApis 密钥后，聊天、图片识别、联网搜索功能将使用此 Key 和推荐配置。';
-                    apiKeyNote.style.color = '#666';
-                    nonWeapisNote.style.display = 'none';
-                    onlineSearchSwitchGroup.style.display = 'block';
-                    if(onlineApiSwitch) onlineApiSwitch.disabled = false;
-                    weapisRegisterLink.style.display = 'block';
-                    apiKeyInput.placeholder = "请输入从 My_greatApis 获取的 API Key";
-                } else {
-                    apiKeyNote.textContent = '请输入您选择的服务商的 API Key。';
-                    apiKeyNote.style.color = '#555';
-                    nonWeapisNote.style.display = 'block';
-                    onlineSearchSwitchGroup.style.display = 'none'; 
-                    if(onlineApiSwitch) {
-                        onlineApiSwitch.checked = false;
-                        onlineApiSwitch.disabled = true; 
-                    }
-                    weapisRegisterLink.style.display = 'none';
-                    apiKeyInput.placeholder = "请输入 API Key";
-                }
+                apiKeyInput.placeholder = "请输入所选服务商的 API Key";
             }
 
             updateProviderUI(); 
