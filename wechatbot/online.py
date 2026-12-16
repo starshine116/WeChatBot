@@ -29,6 +29,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from .logging_setup import logger
+from .llm_compat import create_completion_compat
 from .web_fetch import fetch_and_extract_text
 
 import config as _config
@@ -99,6 +100,29 @@ def _parse_bing_results(html: str, limit: int = _SEARCH_RESULTS_LIMIT) -> List[D
     return results
 
 
+def _normalise_search_query(query: str) -> str:
+    """把口语化/带日期的原始问句清理成搜索引擎更友好的关键词串。
+
+    仅用于检索请求；当前日期会另行写进模型提示，不让日期词干扰搜索结果。
+    例：``上海今天天气怎么样？现在是2026年12月16日。`` -> ``上海今天天气``。
+    """
+    original = re.sub(r"\s+", " ", (query or "").strip())
+    cleaned = original
+    cleaned = re.sub(r"^(?:请|麻烦)?(?:帮我|帮忙|帮我查|帮忙查|查一下|查询一下|搜索一下|搜索|查询|请问|想知道|告诉我)+", "", cleaned).strip()
+    # “现在/目前/是” 与日期一起出现时去掉整个时间状语，避免引擎只按日期检索到日历/旧闻。
+    cleaned = re.sub(r"(?:现在|目前)?(?:是|为)?\s*(?:19|20)\d{2}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*[日号]", " ", cleaned)
+    cleaned = re.sub(r"\b(?:19|20)\d{2}[-/.]\d{1,2}[-/.]\d{1,2}\b", " ", cleaned)
+    cleaned = re.sub(r"[？?。.!！，,]+", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:；;")
+    for _ in range(3):
+        shortened = re.sub(r"(?:怎么样|如何|是什么情况|是什么|是多少|多少呢|吗|呢)\s*$", "", cleaned).strip()
+        if shortened == cleaned:
+            break
+        cleaned = shortened
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:；;")
+    return cleaned if len(cleaned) >= 2 else original
+
+
 def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dict[str, str]]:
     """实时检索公开网页，返回 [{title, url, snippet}, ...]。
 
@@ -107,6 +131,7 @@ def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dic
     query = (query or "").strip()
     if not query:
         return []
+    search_query = _normalise_search_query(query)
     limit = max(1, min(int(max_results or _SEARCH_RESULTS_LIMIT), 10))
     try:
         timeout = int(getattr(_config, "REQUESTS_TIMEOUT", 10) or 10)
@@ -116,7 +141,7 @@ def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dic
     try:
         response = requests.get(
             _SEARCH_URL,
-            params={"q": query, "setlang": "zh-Hans", "cc": "cn", "count": str(limit)},
+            params={"q": search_query, "setlang": "zh-Hans", "cc": "cn", "count": str(limit)},
             headers={
                 "User-Agent": _SEARCH_USER_AGENT,
                 "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
@@ -127,7 +152,7 @@ def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dic
         if not response.encoding or response.encoding.lower() in ("iso-8859-1", "ascii"):
             response.encoding = response.apparent_encoding or "utf-8"
         results = _parse_bing_results(response.text, limit)
-        logger.info(f"实时网页检索完成: 查询='{query[:100]}'，得到 {len(results)} 条结果")
+        logger.info(f"实时网页检索完成: 查询='{search_query[:100]}'，得到 {len(results)} 条结果")
         return results
     except Exception as e:
         logger.warning(f"实时网页检索失败（将回退）：{type(e).__name__}: {e}")
@@ -395,7 +420,9 @@ def get_online_model_response(online_client, query: str, user_id: str) -> Option
     # 2) 再由联网模型整理资料。若失败/返回空，仍把检索资料交还上层。
     try:
         logger.info(f"调用在线 API - 用户: {user_id}, 查询: '{query[:100]}...'，网页资料 {len(raw_results)} 条")
-        response = online_client.chat.completions.create(
+        response = create_completion_compat(
+            online_client.chat.completions.create,
+            logger=logger,
             model=ONLINE_MODEL,
             messages=[{"role": "user", "content": online_query_prompt}],
             temperature=ONLINE_API_TEMPERATURE,

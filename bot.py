@@ -466,6 +466,7 @@ def get_deepseek_response(message, user_id, store_context=True, is_summary=False
 
 # 思考标签清理已迁至 wechatbot/ai_client.py（本行由重构脚本插入）
 from wechatbot.ai_client import strip_before_thought_tags
+from wechatbot.llm_compat import create_completion_compat
 
 def call_chat_api_with_retry(messages_to_send, user_id, max_retries=2, is_summary=False):
     """
@@ -488,7 +489,9 @@ def call_chat_api_with_retry(messages_to_send, user_id, max_retries=2, is_summar
         try:
             logger.debug(f"发送给 API 的消息 (ID: {user_id}): {messages_to_send}")
 
-            response = client.chat.completions.create(
+            response = create_completion_compat(
+                client.chat.completions.create,
+                logger=logger,
                 model=MODEL,
                 messages=messages_to_send,
                 temperature=TEMPERATURE,
@@ -609,7 +612,9 @@ def call_assistant_api_with_retry(messages_to_send, user_id, max_retries=2, is_s
         try:
             logger.debug(f"发送给辅助模型 API 的消息 (ID: {user_id}): {messages_to_send}")
 
-            response = assistant_client.chat.completions.create(
+            response = create_completion_compat(
+                assistant_client.chat.completions.create,
+                logger=logger,
                 model=ASSISTANT_MODEL,
                 messages=messages_to_send,
                 temperature=ASSISTANT_TEMPERATURE,

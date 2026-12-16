@@ -741,62 +741,6 @@
             const onlineApiProvider = document.getElementById('onlineApiProvider');
             const customOnlineApiUrl = document.getElementById('customOnlineApiUrl');
             const finalOnlineApiUrl = document.getElementById('finalOnlineApiUrl');
-            const onlineModelSelect = document.getElementById('onlineModelSelect');
-            const customOnlineModel = document.getElementById('customOnlineModel');
-            const finalOnlineModel = document.getElementById('finalOnlineModel');
-
-            function updateOnlineModelOptions() {
-                let options = [];
-                const apiUrl = onlineApiProvider.value;
-                const savedModel = finalOnlineModel.value;
-
-                if (apiUrl === 'https://api.deepseek.com') {
-                    options = [
-                        { value: 'deepseek-chat', text: 'deepseek-chat' },
-                        { value: 'deepseek-reasoner', text: 'deepseek-reasoner' },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else if (apiUrl === 'https://api.moonshot.cn/v1') {
-                    options = [
-                        { value: 'moonshot-v1-8k', text: 'moonshot-v1-8k' },
-                        { value: 'moonshot-v1-32k', text: 'moonshot-v1-32k' },
-                        { value: 'moonshot-v1-128k', text: 'moonshot-v1-128k' },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
-                    options = [
-                        { value: 'qwen-turbo', text: 'qwen-turbo' },
-                        { value: 'qwen-plus', text: 'qwen-plus' },
-                        { value: 'qwen-max', text: 'qwen-max' },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else {
-                    options = [ { value: 'other', text: '其它' } ];
-                }
-
-                onlineModelSelect.innerHTML = '';
-                let modelInOptions = false;
-                options.forEach(opt => {
-                    const optionElement = document.createElement('option');
-                    optionElement.value = opt.value;
-                    optionElement.textContent = opt.text;
-                    if (opt.value === savedModel) {
-                        optionElement.selected = true;
-                        modelInOptions = true;
-                    }
-                    onlineModelSelect.appendChild(optionElement);
-                });
-
-                if (!modelInOptions && savedModel) {
-                    onlineModelSelect.value = 'other';
-                    customOnlineModel.value = savedModel;
-                } else if (modelInOptions && onlineModelSelect.value !== 'other'){
-                     customOnlineModel.value = '';
-                }
-
-                finalOnlineModel.value = savedModel || (onlineModelSelect.value === 'other' ? customOnlineModel.value : onlineModelSelect.value);
-                onlineModelSelect.dispatchEvent(new Event('change'));
-            }
 
             if (onlineApiProvider.value === 'other') {
                 customOnlineApiUrl.style.display = 'block';
@@ -804,14 +748,6 @@
                 customOnlineApiUrl.style.display = 'none';
                 finalOnlineApiUrl.value = onlineApiProvider.value;
             }
-            updateOnlineModelOptions();
-
-            if (onlineModelSelect.value === 'other') {
-                 customOnlineModel.style.display = 'block';
-            } else {
-                 customOnlineModel.style.display = 'none';
-            }
-
 
             onlineApiProvider.addEventListener('change', function() {
                 if (this.value === 'other') {
@@ -821,22 +757,9 @@
                     customOnlineApiUrl.style.display = 'none';
                     finalOnlineApiUrl.value = this.value;
                 }
-                updateOnlineModelOptions();
             });
             customOnlineApiUrl.addEventListener('input', () => {
                 finalOnlineApiUrl.value = customOnlineApiUrl.value;
-            });
-            onlineModelSelect.addEventListener('change', function() {
-                if (this.value === 'other') {
-                    customOnlineModel.style.display = 'block';
-                    finalOnlineModel.value = customOnlineModel.value;
-                } else {
-                    customOnlineModel.style.display = 'none';
-                    finalOnlineModel.value = this.value;
-                }
-            });
-            customOnlineModel.addEventListener('input', () => {
-                finalOnlineModel.value = customOnlineModel.value;
             });
 
             const apiProviderSelect = document.getElementById('apiProvider');
@@ -866,55 +789,6 @@
             const imageApiProvider = document.getElementById('imageApiProvider');
             const customImageApiUrl = document.getElementById('customImageApiUrl');
             const finalImageApiUrl = document.getElementById('finalImageApiUrl');
-            const imageModelSelect = document.getElementById('imageModelSelect');
-            const customImageModel = document.getElementById('customImageModel');
-            const finalImageModel = document.getElementById('finalImageModel');
-
-            function updateImageModelOptions() {
-                let options = [];
-                const apiUrl = imageApiProvider.value;
-                const savedModel = finalImageModel.value;
-
-                if (apiUrl === 'https://api.moonshot.cn/v1') {
-                    options = [
-                        { value: 'moonshot-v1-128k-vision-preview', text: 'moonshot-v1-128k-vision-preview' },
-                        { value: 'moonshot-v1-32k-vision-preview',  text: 'moonshot-v1-32k-vision-preview' },
-                        { value: 'moonshot-v1-8k-vision-preview',   text: 'moonshot-v1-8k-vision-preview' },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
-                    options = [
-                        { value: 'qwen-vl-plus', text: 'qwen-vl-plus' },
-                        { value: 'qwen-vl-max', text: 'qwen-vl-max' },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else {
-                    options = [ { value: 'other', text: '其它' } ];
-                }
-
-                imageModelSelect.innerHTML = '';
-                let modelInOptions = false;
-                options.forEach(opt => {
-                    const o = document.createElement('option');
-                    o.value = opt.value;
-                    o.textContent = opt.text;
-                    if (opt.value === savedModel) {
-                        o.selected = true;
-                        modelInOptions = true;
-                    }
-                    imageModelSelect.appendChild(o);
-                });
-
-                if (!modelInOptions && savedModel) {
-                    imageModelSelect.value = 'other';
-                    customImageModel.value = savedModel;
-                } else if (modelInOptions && imageModelSelect.value !== 'other') {
-                    customImageModel.value = '';
-                }
-
-                finalImageModel.value = savedModel || (imageModelSelect.value === 'other' ? customImageModel.value : imageModelSelect.value);
-                imageModelSelect.dispatchEvent(new Event('change'));
-            }
 
             if (imageApiProvider.value === 'other') {
                 customImageApiUrl.style.display = 'block';
@@ -922,13 +796,6 @@
                 customImageApiUrl.style.display = 'none';
                 finalImageApiUrl.value = imageApiProvider.value;
             }
-            updateImageModelOptions();
-            if (imageModelSelect.value === 'other') {
-                 customImageModel.style.display = 'block';
-            } else {
-                 customImageModel.style.display = 'none';
-            }
-
 
             imageApiProvider.addEventListener('change', function() {
                 if (this.value === 'other') {
@@ -938,22 +805,9 @@
                     customImageApiUrl.style.display = 'none';
                     finalImageApiUrl.value = this.value;
                 }
-                updateImageModelOptions();
             });
             customImageApiUrl.addEventListener('input', () => {
                 finalImageApiUrl.value = customImageApiUrl.value;
-            });
-            imageModelSelect.addEventListener('change', function() {
-                if (this.value === 'other') {
-                    customImageModel.style.display = 'block';
-                    finalImageModel.value = customImageModel.value;
-                } else {
-                    customImageModel.style.display = 'none';
-                    finalImageModel.value = this.value;
-                }
-            });
-            customImageModel.addEventListener('input', () => {
-                finalImageModel.value = customImageModel.value;
             });
 
             // 辅助模型配置逻辑
@@ -962,84 +816,21 @@
             const assistantApiProvider = document.getElementById('assistantApiProvider');
             const customAssistantApiUrl = document.getElementById('customAssistantApiUrl');
             const finalAssistantApiUrl = document.getElementById('finalAssistantApiUrl');
-            const assistantModelSelect = document.getElementById('assistantModelSelect');
-            const customAssistantModel = document.getElementById('customAssistantModel');
-            const finalAssistantModel = document.getElementById('finalAssistantModel');
 
             // 辅助模型开关处理
             enableAssistantModel.addEventListener('change', function() {
                 assistantModelConfig.style.display = this.checked ? 'block' : 'none';
             });
 
-            function updateAssistantModelOptions() {
-                let options = [];
-                const apiUrl = assistantApiProvider.value;
-                const savedModel = finalAssistantModel.value;
-
-                if (apiUrl === 'https://api.deepseek.com') {
-                    options = [
-                        { value: "deepseek-chat", text: "deepseek-chat（DeepSeek 官方对话模型）" },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else if (apiUrl === 'https://api.moonshot.cn/v1') {
-                    options = [
-                        { value: "moonshot-v1-8k", text: "moonshot-v1-8k" },
-                        { value: "moonshot-v1-32k", text: "moonshot-v1-32k" },
-                        { value: "moonshot-v1-128k", text: "moonshot-v1-128k" },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else if (apiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1') {
-                    options = [
-                        { value: "qwen-turbo", text: "qwen-turbo" },
-                        { value: "qwen-plus", text: "qwen-plus" },
-                        { value: "qwen-max", text: "qwen-max" },
-                        { value: 'other', text: '其它' }
-                    ];
-                } else {
-                    options = [{ value: 'other', text: '其它' }];
-                }
-
-                assistantModelSelect.innerHTML = '';
-                let modelInOptions = false;
-                options.forEach(opt => {
-                    const o = document.createElement('option');
-                    o.value = opt.value;
-                    o.textContent = opt.text;
-                    if (opt.value === savedModel) {
-                        o.selected = true;
-                        modelInOptions = true;
-                    }
-                    assistantModelSelect.appendChild(o);
-                });
-
-                if (!modelInOptions && savedModel) {
-                    assistantModelSelect.value = 'other';
-                    customAssistantModel.value = savedModel;
-                } else if (modelInOptions && assistantModelSelect.value !== 'other') {
-                    customAssistantModel.value = '';
-                }
-
-                finalAssistantModel.value = savedModel || (assistantModelSelect.value === 'other' ? customAssistantModel.value : assistantModelSelect.value);
-                assistantModelSelect.dispatchEvent(new Event('change'));
-            }
-
-            // 初始化辅助模型配置
+            // 初始化辅助模型 API 地址配置（模型名称由手动输入，不再动态拉取/切换）
             if (assistantApiProvider && assistantApiProvider.value === 'other') {
                 customAssistantApiUrl.style.display = 'block';
             } else if (assistantApiProvider) {
                 customAssistantApiUrl.style.display = 'none';
                 finalAssistantApiUrl.value = assistantApiProvider.value;
             }
-            if (assistantApiProvider) {
-                updateAssistantModelOptions();
-            }
-            if (assistantModelSelect && assistantModelSelect.value === 'other') {
-                customAssistantModel.style.display = 'block';
-            } else if (customAssistantModel) {
-                customAssistantModel.style.display = 'none';
-            }
 
-            // 辅助模型事件监听
+            // 辅助模型 API 地址事件监听
             if (assistantApiProvider) {
                 assistantApiProvider.addEventListener('change', function() {
                     if (this.value === 'other') {
@@ -1049,7 +840,6 @@
                         customAssistantApiUrl.style.display = 'none';
                         finalAssistantApiUrl.value = this.value;
                     }
-                    updateAssistantModelOptions();
                 });
             }
             if (customAssistantApiUrl) {
@@ -1057,23 +847,6 @@
                     finalAssistantApiUrl.value = customAssistantApiUrl.value;
                 });
             }
-            if (assistantModelSelect) {
-                assistantModelSelect.addEventListener('change', function() {
-                    if (this.value === 'other') {
-                        customAssistantModel.style.display = 'block';
-                        finalAssistantModel.value = customAssistantModel.value;
-                    } else {
-                        customAssistantModel.style.display = 'none';
-                        finalAssistantModel.value = this.value;
-                    }
-                });
-            }
-            if (customAssistantModel) {
-                customAssistantModel.addEventListener('input', () => {
-                    finalAssistantModel.value = customAssistantModel.value;
-                });
-            }
-
 
             function addEntry() {
                 const container = document.getElementById('listen-list');
@@ -2920,15 +2693,19 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     <div class="form-group">
                         <label>API 服务商:</label>
                         <div style="margin-top: 4px; margin-bottom: 6px;">
-                            <small>DeepSeek API 官网注册地址：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small>
+                            <small>DeepSeek 官网：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small><br>
+                            <small>Kimi 开放平台：<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener noreferrer">https://platform.moonshot.cn/</a></small><br>
+                            <small>通义千问（阿里云百炼）：<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer">https://bailian.console.aliyun.com/</a></small><br>
+                            <small>MiniMax 开放平台：<a href="https://platform.minimax.cn/" target="_blank" rel="noopener noreferrer">https://platform.minimax.cn/</a></small>
                         </div>
                         <select id="apiProvider" name="temp_DEEPSEEK_BASE_URL">
                             <option value="https://api.deepseek.com" {% if config.DEEPSEEK_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
                             <option value="https://api.moonshot.cn/v1" {% if config.DEEPSEEK_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
                             <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.DEEPSEEK_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
-                            <option value="other" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://api.minimaxi.com/v1" {% if config.DEEPSEEK_BASE_URL == 'https://api.minimaxi.com/v1' %}selected{% endif %}>MiniMax官方API</option>
+                            <option value="other" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customApiUrl" placeholder="请输入自定义API地址" class="custom-input" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.DEEPSEEK_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customApiUrl" placeholder="请输入自定义API地址" class="custom-input" {% if config.DEEPSEEK_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://api.minimaxi.com/v1'] %} value="{{ config.DEEPSEEK_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalApiUrl" name="DEEPSEEK_BASE_URL" value="{{ config.DEEPSEEK_BASE_URL }}">
                     </div>
                     <div class="form-group">
@@ -2977,21 +2754,25 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     <div id="assistantModelConfig" class="{% if config.ENABLE_ASSISTANT_MODEL %}assistant-config-visible{% else %}assistant-config-hidden{% endif %}">
                         <div class="form-group">
                             <label>辅助模型API服务商:</label>
+                        <div style="margin-top: 4px; margin-bottom: 6px;">
+                            <small>DeepSeek 官网：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small><br>
+                            <small>Kimi 开放平台：<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener noreferrer">https://platform.moonshot.cn/</a></small><br>
+                            <small>通义千问（阿里云百炼）：<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer">https://bailian.console.aliyun.com/</a></small><br>
+                            <small>MiniMax 开放平台：<a href="https://platform.minimax.cn/" target="_blank" rel="noopener noreferrer">https://platform.minimax.cn/</a></small>
+                        </div>
                             <select id="assistantApiProvider" name="temp_ASSISTANT_BASE_URL">
-                                <option value="https://api.deepseek.com" {% if config.ASSISTANT_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                                <option value="https://api.moonshot.cn/v1" {% if config.ASSISTANT_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
-                                <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ASSISTANT_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
-                                <option value="other" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
-                            </select>
-                            <input type="text" id="customAssistantApiUrl" placeholder="请输入自定义辅助模型API地址" class="custom-input" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.ASSISTANT_BASE_URL }}" style="display:block;" {% endif %}>
+                            <option value="https://api.deepseek.com" {% if config.ASSISTANT_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.ASSISTANT_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ASSISTANT_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="https://api.minimaxi.com/v1" {% if config.ASSISTANT_BASE_URL == 'https://api.minimaxi.com/v1' %}selected{% endif %}>MiniMax官方API</option>
+                            <option value="other" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %}selected{% endif %}>其它</option>
+                        </select>
+                            <input type="text" id="customAssistantApiUrl" placeholder="请输入自定义辅助模型API地址" class="custom-input" {% if config.ASSISTANT_BASE_URL not in ['https://api.deepseek.com', 'https://api.moonshot.cn/v1', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://api.minimaxi.com/v1'] %} value="{{ config.ASSISTANT_BASE_URL }}" style="display:block;" {% endif %}>
                             <input type="hidden" id="finalAssistantApiUrl" name="ASSISTANT_BASE_URL" value="{{ config.ASSISTANT_BASE_URL }}">
                         </div>
                         <div class="form-group">
-                            <label>辅助模型选择: (推荐使用成本较低的模型)</label>
-                            <select id="assistantModelSelect" name="temp_ASSISTANT_MODEL">
-                            </select>
-                            <input type="text" id="customAssistantModel" placeholder="请输入自定义辅助模型名称" class="custom-input" value="{{ config.ASSISTANT_MODEL if config.ASSISTANT_MODEL not in assistant_popular_models else '' }}">
-                            <input type="hidden" id="finalAssistantModel" name="ASSISTANT_MODEL" value="{{ config.ASSISTANT_MODEL }}">
+                            <label>模型选择: (请自行搜索服务商可用模型后填写)</label>
+                            <input type="text" id="assistantModelInput" name="ASSISTANT_MODEL" class="custom-input" style="display: block;" placeholder="请自行搜索并填写模型名称" value="{{ config.ASSISTANT_MODEL }}" autocomplete="off">
                         </div>
                         <div class="form-group">
                             <label>辅助模型API Key:</label>
@@ -3035,20 +2816,25 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     </div>
                     <div class="form-group">
                         <label>图像识别API服务商：</label>
+                        <div style="margin-top: 4px; margin-bottom: 6px;">
+                            <small>DeepSeek 官网：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small><br>
+                            <small>Kimi 开放平台：<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener noreferrer">https://platform.moonshot.cn/</a></small><br>
+                            <small>通义千问（阿里云百炼）：<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer">https://bailian.console.aliyun.com/</a></small><br>
+                            <small>MiniMax 开放平台：<a href="https://platform.minimax.cn/" target="_blank" rel="noopener noreferrer">https://platform.minimax.cn/</a></small>
+                        </div>
                         <select id="imageApiProvider" name="temp_IMAGE_BASE_URL">
-                            <option value="https://api.moonshot.cn/v1" {% if config.MOONSHOT_BASE_URL=='https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
-                            <option value="https://api.deepseek.com" {% if config.MOONSHOT_BASE_URL=='https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.MOONSHOT_BASE_URL=='https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
-                            <option value="other" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://api.deepseek.com" {% if config.MOONSHOT_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.MOONSHOT_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.MOONSHOT_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="https://api.minimaxi.com/v1" {% if config.MOONSHOT_BASE_URL == 'https://api.minimaxi.com/v1' %}selected{% endif %}>MiniMax官方API</option>
+                            <option value="other" {% if config.MOONSHOT_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customImageApiUrl" class="custom-input" placeholder="请输入自定义API地址" {% if config.MOONSHOT_BASE_URL not in ['https://api.moonshot.cn/v1','https://api.deepseek.com','https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.MOONSHOT_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customImageApiUrl" class="custom-input" placeholder="请输入自定义API地址" {% if config.MOONSHOT_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %} value="{{ config.MOONSHOT_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalImageApiUrl" name="MOONSHOT_BASE_URL" value="{{ config.MOONSHOT_BASE_URL }}">
                     </div>
                     <div class="form-group">
-                        <label>识图模型选择：</label>
-                        <select id="imageModelSelect" name="temp_IMAGE_MODEL"></select>
-                        <input type="text" id="customImageModel" class="custom-input" placeholder="请输入自定义模型名称" {% if config.MOONSHOT_MODEL not in ['moonshot-v1-128k-vision-preview','moonshot-v1-32k-vision-preview','moonshot-v1-8k-vision-preview','gpt-4o'] %} value="{{ config.MOONSHOT_MODEL }}" style="display:block;" {% endif %}>
-                        <input type="hidden" id="finalImageModel" name="MOONSHOT_MODEL" value="{{ config.MOONSHOT_MODEL }}">
+                        <label>模型选择: (请自行搜索服务商可用模型后填写)</label>
+                        <input type="text" id="imageModelInput" name="MOONSHOT_MODEL" class="custom-input" style="display: block;" placeholder="请自行搜索并填写模型名称" value="{{ config.MOONSHOT_MODEL }}" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label>API Key:</label>
@@ -3113,21 +2899,26 @@ document.getElementById('oneKeyDiagnosticButton').addEventListener('click', asyn
                     </div>
                     <div class="form-group">
                         <label>联网API服务商：</label>
+                        <div style="margin-top: 4px; margin-bottom: 6px;">
+                            <small>DeepSeek 官网：<a href="https://platform.deepseek.com/sign_up" target="_blank" rel="noopener noreferrer">https://platform.deepseek.com/sign_up</a></small><br>
+                            <small>Kimi 开放平台：<a href="https://platform.moonshot.cn/" target="_blank" rel="noopener noreferrer">https://platform.moonshot.cn/</a></small><br>
+                            <small>通义千问（阿里云百炼）：<a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer">https://bailian.console.aliyun.com/</a></small><br>
+                            <small>MiniMax 开放平台：<a href="https://platform.minimax.cn/" target="_blank" rel="noopener noreferrer">https://platform.minimax.cn/</a></small>
+                        </div>
                         <select id="onlineApiProvider" name="temp_ONLINE_BASE_URL">
-                            <option value="https://api.deepseek.com" {% if config.ONLINE_BASE_URL=='https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
-                            <option value="https://api.moonshot.cn/v1" {% if config.ONLINE_BASE_URL=='https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
-                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ONLINE_BASE_URL=='https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
-                            <option value="other" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1'] %}selected{% endif %}>其它</option>
+                            <option value="https://api.deepseek.com" {% if config.ONLINE_BASE_URL == 'https://api.deepseek.com' %}selected{% endif %}>DeepSeek官方API</option>
+                            <option value="https://api.moonshot.cn/v1" {% if config.ONLINE_BASE_URL == 'https://api.moonshot.cn/v1' %}selected{% endif %}>Kimi（月之暗面）</option>
+                            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1" {% if config.ONLINE_BASE_URL == 'https://dashscope.aliyuncs.com/compatible-mode/v1' %}selected{% endif %}>通义千问（Qwen）</option>
+                            <option value="https://api.minimaxi.com/v1" {% if config.ONLINE_BASE_URL == 'https://api.minimaxi.com/v1' %}selected{% endif %}>MiniMax官方API</option>
+                            <option value="other" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %}selected{% endif %}>其它</option>
                         </select>
-                        <input type="text" id="customOnlineApiUrl" class="custom-input" placeholder="请输入自定义联网API地址" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1'] %} value="{{ config.ONLINE_BASE_URL }}" style="display:block;" {% endif %}>
+                        <input type="text" id="customOnlineApiUrl" class="custom-input" placeholder="请输入自定义联网API地址" {% if config.ONLINE_BASE_URL not in ['https://api.deepseek.com','https://api.moonshot.cn/v1','https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.minimaxi.com/v1'] %} value="{{ config.ONLINE_BASE_URL }}" style="display:block;" {% endif %}>
                         <input type="hidden" id="finalOnlineApiUrl" name="ONLINE_BASE_URL" value="{{ config.ONLINE_BASE_URL }}">
                         <small>联网时会先实时检索公开网页，再把网页资料交给下方所选模型整理回答；可使用各服务商常用的对话模型。</small>
                     </div>
                     <div class="form-group">
-                        <label>联网搜索模型：</label>
-                        <select id="onlineModelSelect" name="temp_ONLINE_MODEL"></select>
-                        <input type="text" id="customOnlineModel" class="custom-input" placeholder="请输入自定义模型名称 (请使用带联网功能的模型)" {% if config.ONLINE_MODEL not in ['deepseek-r1-searching','net-gpt-4o-mini'] %} value="{{ config.ONLINE_MODEL }}" style="display:block;" {% endif %}>
-                        <input type="hidden" id="finalOnlineModel" name="ONLINE_MODEL" value="{{ config.ONLINE_MODEL }}">
+                        <label>模型选择: (请自行搜索服务商可用模型后填写)</label>
+                        <input type="text" id="onlineModelInput" name="ONLINE_MODEL" class="custom-input" style="display: block;" placeholder="请自行搜索并填写模型名称" value="{{ config.ONLINE_MODEL }}" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label>联网API Key:</label>

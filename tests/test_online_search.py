@@ -103,6 +103,13 @@ check("模型答非所问且是闲聊→不检索", online.parse_search_decision
 check("空响应时效问题→兜底检索", online.parse_search_decision("", "现在美元兑人民币汇率") == "现在美元兑人民币汇率")
 check("空响应闲聊→不检索", online.parse_search_decision("", "给我讲个睡前故事") is None)
 
+section("口语化联网问句规范化")
+check("去掉礼貌语/日期/怎么样", online._normalise_search_query("上海今天天气怎么样？现在是2026年12月16日。") == "上海今天天气")
+check("保留简洁关键词原样", online._normalise_search_query("示例城市 今天 天气") == "示例城市 今天 天气")
+check("去掉日期 ISO 格式", online._normalise_search_query("北京天气 2026-12-16 怎么样") == "北京天气")
+check("去掉句尾是多少", online._normalise_search_query("现在美元兑人民币汇率是多少？") == "现在美元兑人民币汇率")
+check("空串安全", online._normalise_search_query("  ") == "")
+
 
 section("检索资料格式与联网模型失败回退")
 rich_results = [

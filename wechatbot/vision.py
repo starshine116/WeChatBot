@@ -27,6 +27,7 @@ import requests
 from PIL import Image
 
 from . import runtime
+from .llm_compat import temperature_retry_value
 from .logging_setup import logger
 
 __all__ = ["recognize_image_with_moonshot"]
@@ -62,6 +63,8 @@ def recognize_image_with_moonshot(image_path, is_emoji=False):
     runtime.can_send_messages.clear()
 
     max_retries = 2
+    # 本次识图调用内保持自适应后的温度，避免下一轮循环又恢复旧配置。
+    request_temperature = _cfg("MOONSHOT_TEMPERATURE")
     for attempt in range(max_retries + 1):
         try:
             # ---------- 读取并处理图片（压缩） ----------
@@ -110,7 +113,7 @@ def recognize_image_with_moonshot(image_path, is_emoji=False):
                         ]
                     }
                 ],
-                "temperature": _cfg("MOONSHOT_TEMPERATURE")
+                "temperature": request_temperature
             }
 
             # ---------- 发送请求（带超时） ----------
@@ -118,11 +121,20 @@ def recognize_image_with_moonshot(image_path, is_emoji=False):
                 f"{_cfg("MOONSHOT_BASE_URL")}/chat/completions",
                 headers=headers,
                 json=data,
-                timeout=30  # 30秒超时
+                timeout=60  # 多模态/推理模型可能较慢，预留 60 秒
             )
 
             # ---------- 检查响应状态 ----------
             if response.status_code != 200:
+                # 部分模型（如 Kimi K 系列）只接受 temperature=1；按服务端明确提示
+                # 调整本次请求的采样参数后重试，不把失败直接归咎于网络。
+                retry_temperature = temperature_retry_value(response.text, data.get("temperature"))
+                if retry_temperature is not None and attempt < max_retries:
+                    logger.warning(
+                        f"识图模型要求 temperature={retry_temperature}，本次请求已自动调整后重试。"
+                    )
+                    request_temperature = retry_temperature
+                    continue
                 logger.warning(f"识图请求返回非200状态码: {response.status_code}，尝试 {attempt+1}/{max_retries+1}")
                 if attempt < max_retries:
                     time.sleep(1)  # 等待1秒重试

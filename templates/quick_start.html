@@ -317,6 +317,7 @@
                     <option value="deepseek_official" {% if current_api_provider == 'deepseek_official' %}selected{% endif %}>DeepSeek官方API</option>
                     <option value="kimi" {% if current_api_provider == 'kimi' %}selected{% endif %}>Kimi（月之暗面）</option>
                     <option value="qwen" {% if current_api_provider == 'qwen' %}selected{% endif %}>通义千问（Qwen）</option>
+                    <option value="minimax" {% if current_api_provider == 'minimax' %}selected{% endif %}>MiniMax官方API</option>
                     <option value="other" {% if current_api_provider == 'other' %}selected{% endif %}>其它（自定义URL）</option>
                 </select>
             </div>
@@ -340,7 +341,6 @@
             <h2>2. 用户列表</h2>
             <div class="form-group">
                 <label>配置与机器人对话的用户及其角色 Prompt:</label>
-                {% if prompt_files %}
                 <div id="listen-list">
                     {% for item in config.LISTEN_LIST %}
                     <div class="entry">
@@ -356,12 +356,6 @@
                     {% endfor %}
                 </div>
                 <button type="button" onclick="addEntry()" class="add-user-btn">添加用户</button>
-                {% else %}
-                <input type="hidden" name="quick_start_no_prompts" value="1">
-                <div style="margin: 8px 0 12px; padding: 10px 12px; background: #fff8e1; border: 1px solid #ffe0a3; border-radius: 5px; color: #7a4b00;">
-                    当前还没有可用的 Prompt。先点击下方“保存并进入完整配置页面”，在左侧「Prompt管理」新建角色后再到「用户列表」添加监听对象即可；本页可以先完成 API 与功能开关设置。
-                </div>
-                {% endif %}
                 <small>
                     <strong>提示:</strong><br>
                     • "微信昵称/备注" 必须与微信中的完全一致<br>

@@ -55,6 +55,7 @@ OFFICIAL_API_PROVIDERS = {
     'deepseek_official': ('DeepSeek官方API', 'https://api.deepseek.com'),
     'kimi': ('Kimi（月之暗面）', 'https://api.moonshot.cn/v1'),
     'qwen': ('通义千问（Qwen）', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+    'minimax': ('MiniMax官方API', 'https://api.minimaxi.com/v1'),
 }
 OFFICIAL_PROVIDER_URL_TO_KEY = {url: key for key, (_, url) in OFFICIAL_API_PROVIDERS.items()}
 
@@ -791,22 +792,23 @@ def quick_start():
 
             # 快速上手页只配置 Chat 的主服务商；识图、辅助模型、联网搜索的
             # provider/key/model 留待完整配置页分别设置，不能被这里误清空。
-            # 页面没有 Prompt 可绑定时不覆盖已有用户列表（避免误清空）。
-            if request.form.get('quick_start_no_prompts') != '1':
-                nicknames = request.form.getlist('nickname')
-                prompt_files_form = request.form.getlist('prompt_file')
-                new_values['LISTEN_LIST'] = [
-                    [nick.strip(), pf.strip()]
-                    for nick, pf in zip(nicknames, prompt_files_form)
-                    if nick.strip() and pf.strip()
-                ]
+            nicknames = request.form.getlist('nickname')
+            prompt_files_form = request.form.getlist('prompt_file')
+            new_values['LISTEN_LIST'] = [
+                [nick.strip(), pf.strip()]
+                for nick, pf in zip(nicknames, prompt_files_form)
+                if nick.strip() and pf.strip()
+            ]
             new_values['ENABLE_AUTO_MESSAGE'] = 'ENABLE_AUTO_MESSAGE' in request.form
             # 快速配置页的“主动消息由 AI 自行判定”开关（未出现在表单中时保持原值，避免误关）
             if 'ENABLE_AUTO_MESSAGE_AI_JUDGE' in request.form:
                 new_values['ENABLE_AUTO_MESSAGE_AI_JUDGE'] = True
             
             update_config(new_values)
-            return redirect(url_for('index'))
+            # 「保存并进入完整配置页面」必须总是进入完整配置页。
+            # 若尚未填写 API Key，首页原本会自动把人送回快速上手页，
+            # 造成点击保存像是“没有反应”；skipped=true 与“跳过快速配置”等价。
+            return redirect(url_for('index', skipped='true'))
         except Exception as e:
             app.logger.error(f"快速配置保存错误: {e}")
             return redirect(url_for('quick_start'))
