@@ -50,9 +50,9 @@
 ## 使用前准备
 
 1. 安装 **Python 3.9–3.12**（推荐 3.12）并安装 pip；安装 Python 时勾选 Add Python to PATH。
-2. 登录 Windows 微信并保持后台运行（支持 4.1.2–4.1.7，实测 4.1.7 可用）。
+2. 登录 Windows 微信并保持后台运行（微信4.1.2–4.1.7版本）。
 3. **私有微信自动化库**：本发布包**不包含**任何 `wxautox*` 私有 wheel 或二进制文件。
-   - 运行 `Run.bat` 时，脚本会在本机通过 `pip install --upgrade wxautox4` 从 PyPI 在线安装公开包 `wxautox4`；
+   - 运行 `Run.bat` 时，程序会在本机通过 `pip install --upgrade wxautox4` 从 PyPI 在线安装公开包 `wxautox4`；
    - 是否需要授权/激活、可用于何种用途，请遵循库作者说明；
    - 如你已自行取得并安装有授权的 `wxautox4_wechatbot`，程序会优先使用它。
 4. 准备一个模型 API Key。DeepSeek 官方注册/控制台：<https://platform.deepseek.com/sign_up>（配置页的 Chat 模型配置中也提供该链接）。
@@ -62,7 +62,7 @@
 ## 快速上手
 
 1. 登录电脑微信并保持运行。
-2. 双击 `Run.bat`。脚本会自动探测 Python、检查微信版本、安装开源依赖，并在线下载/安装私有库 `wxautox4`。
+2. 双击 `Run.bat`。程序会自动探测 Python、检查微信版本、安装开源依赖，并在线下载/安装私有库 `wxautox4`。
 3. 浏览器会自动打开配置编辑器（默认 `http://127.0.0.1:5000/`）。
 4. 首次使用：按页面提示填写大模型 API Key；如果当前是快速上手页，完成后进入主配置页。
 5. 在左侧 **Prompt管理** 中新建至少一个 Prompt（角色设定）。
@@ -76,7 +76,7 @@
 
 ## 模型与服务商配置说明
 
-- **Chat 模型**：模型选择已改为自由文本输入，默认不写任何模型。请到服务商官网搜索可用模型名称后自行填写；页面不会自动拉取中转站模型列表，避免大数据量拖慢浏览器。
+- **Chat 模型**：模型选择已改为自由输入，默认不提供任何模型。请到服务商官网搜索可用模型名称后自行填写；页面不会自动拉取中转站模型列表，避免大数据量拖慢浏览器。
 - **官方服务商列表与官网入口**：Chat、辅助模型、图片/表情包识别、联网搜索的 API 服务商下拉保留 `DeepSeek官方API`（`https://api.deepseek.com`）、`Kimi（月之暗面）`（`https://api.moonshot.cn/v1`）、`通义千问（Qwen）`（`https://dashscope.aliyuncs.com/compatible-mode/v1`）、`MiniMax官方API`（`https://api.minimaxi.com/v1`）和原有的 `其它`（自定义地址）。每处下拉上方都列出官方平台入口：DeepSeek 开放平台 `https://platform.deepseek.com/sign_up`、Kimi 开放平台 `https://platform.moonshot.cn/`、通义千问/阿里云百炼 `https://bailian.console.aliyun.com/`、MiniMax 开放平台 `https://platform.minimax.cn/`。实际可用模型及功能以各服务商官方账号权限为准。
 - **模型兼容**：部分 Kimi 模型只允许 `temperature=1`（其他值返回 HTTP 400）。本分支在 Chat、辅助模型、识图、联网四个调用点都加入了按服务端明确提示自动以 `temperature=1` 重试一次的逻辑，不改变配置默认值，也不吞掉其他错误。
 - **联网搜索模型**：联网配置中的模型是“整理答案”的模型，由用户手动填写所选官方服务商支持的对话模型；实时资料由程序另行检索获取。联网检测兼容不同模型的回答格式，对天气、新闻、价格等时效问题在模型判断格式异常时会兜底检索。
@@ -92,7 +92,7 @@
 
 - **入站消息排队模式（实验）**：默认关闭。
   - 关闭：恢复原版行为，消息回调并发处理，不排队。
-  - 开启：同一聊天窗口内的消息按到达顺序串行处理，图片/文件等耗时消息会使后续消息等待，可能影响响应速度。
+  - 开启：同一聊天窗口内的消息按到达顺序串行处理，图片/文件等耗时消息会使后续消息等待，可能显著影响响应速度。
 - 开关项：`ENABLE_EXPERIMENTAL_INBOUND_QUEUE`（默认 `False`）。
 
 ---
@@ -125,7 +125,7 @@ WeChatBot/
 ## 常见问题
 
 **Q：启动时报错 `No module named 'wxautox4'` / `wxautox4_wechatbot`？**
-A：私有微信自动化库未随包分发。重新运行 `Run.bat` 让脚本在线安装 `wxautox4`，或手动执行 `pip install wxautox4`；也可以自行安装有授权的 `wxautox4_wechatbot`。若提示未授权/未激活，请按库作者说明完成激活。
+A：私有微信自动化库未随包分发。重新运行 `Run.bat` 让程序在线安装 `wxautox4`，或手动执行 `pip install wxautox4`；也可以自行安装有授权的 `wxautox4_wechatbot`。若提示未授权/未激活，请按库作者说明完成激活。
 
 **Q：模型选择里没有我想要的模型？**
 A：Chat、辅助模型、识图、联网搜索都改成了手动文本框，页面不会自动侦测或拉取模型列表；直接输入你在服务商官网看到的模型名称即可。
@@ -134,10 +134,10 @@ A：Chat、辅助模型、识图、联网搜索都改成了手动文本框，页
 A：先到「Prompt管理」新建 Prompt，并确认「用户列表」中的角色名与 Prompt 文件一致。
 
 **Q：怎么填入 API Key？**
-A：在 WebUI 的 Chat 模型配置、图片/表情包识别、联网搜索等页签中填写对应的 Key；请勿把填有真实 Key 的 `config.py` 提交到 GitHub。
+A：在 WebUI 的 Chat 模型配置、图片/表情包识别、联网搜索等页签中填写对应的 Key；请勿把填有真实 Key 的 `config.py` 文本上传网络导致Key泄露。
 
 **Q：WebUI 打不开？**
-A：确认 `Run.bat` 窗口仍在运行，并查看其中的报错；默认仅监听本机 `127.0.0.1:5000`，请在本机浏览器访问。
+A：确认 `Run.bat`正在运行，默认监听本机`127.0.0.1`,如果程序未自动提起浏览器，请在浏览器输入`http://localhost:5000`打开即可
 
 ---
 
