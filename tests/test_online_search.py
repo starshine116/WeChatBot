@@ -85,6 +85,71 @@ try:
 finally:
     online.requests = _real_requests
 
+section("天气检索词压缩与相关性回退")
+
+
+def _bing_algo(title, url, snippet=""):
+    return (
+        '<li class="b_algo"><h2><a href="%s">%s</a></h2>'
+        '<div class="b_caption"><p>%s</p></div></li>' % (url, title, snippet)
+    )
+
+
+GENERIC_PROVINCE_HTML = "<html><body><ol>" + "".join([
+    _bing_algo("陕西 省人民政府", "https://www.shaanxi.gov.cn/", "陕西省人民政府门户网站"),
+    _bing_algo("陕西 省_百度百科", "https://baike.baidu.com/item/x", "陕西省是中华人民共和国省级行政区"),
+]) + "</ol></body></html>"
+WEATHER_CITY_HTML = "<html><body><ol>" + "".join([
+    _bing_algo("秦都区天气预报", "https://weather.example/qindu", "秦都区今天气温 1~8℃，多云"),
+    _bing_algo("咸阳天气预报15天", "https://weather.example/xianyang", "咸阳天气预报，今日气温"),
+]) + "</ol></body></html>"
+NEWS_HTML = "<html><body><ol>" + "".join([
+    _bing_algo("今日要闻", "https://news.example/today", "2026年12月18日 今日新闻 实时要闻"),
+]) + "</ol></body></html>"
+
+
+class QueryRecorder:
+    def __init__(self, mapping):
+        self.mapping = mapping
+        self.queries = []
+
+    def get(self, url, **kwargs):
+        q = (kwargs.get("params") or {}).get("q", "")
+        self.queries.append(q)
+        return FakeResponse(self.mapping.get(q, ""))
+
+
+section("天气查询过长地点会回退到短地点")
+_real_requests = online.requests
+try:
+    rec = QueryRecorder({
+        "陕西咸阳秦都区 天气": GENERIC_PROVINCE_HTML,
+        "秦都区天气": WEATHER_CITY_HTML,
+    })
+    online.requests = types.SimpleNamespace(get=rec.get)
+    got = online.search_web("陕西咸阳秦都区 2026年12月18日 天气", max_results=5)
+    check("过长地点首次返回跑题结果后自动重试", rec.queries == ["陕西咸阳秦都区 天气", "秦都区天气"], str(rec.queries))
+    check("重试后拿到天气结果", any("天气" in r.get("title", "") for r in got), str(got))
+
+    rec2 = QueryRecorder({
+        "陕西咸阳秦都区 天气； 今日新闻 实时要闻": GENERIC_PROVINCE_HTML,
+        "陕西咸阳秦都区 天气": GENERIC_PROVINCE_HTML,
+        "秦都区天气": WEATHER_CITY_HTML,
+        "今日新闻 实时要闻": NEWS_HTML,
+    })
+    online.requests = types.SimpleNamespace(get=rec2.get)
+    got2 = online.search_web(
+        "陕西咸阳秦都区 2026年12月18日 天气；2026年12月18日 今日新闻 实时要闻",
+        max_results=5,
+    )
+    titles2 = " | ".join(r.get("title", "") for r in got2)
+    check("多个检索意图按分号拆开分别搜索",
+          "秦都区天气预报" in titles2 and "今日要闻" in titles2, titles2)
+    check("子检索词数量受限且去重", len(got2) <= 5, str(len(got2)))
+finally:
+    online.requests = _real_requests
+
+section("联网判断解析：兼容不同模型输出")
 
 section("联网判断解析：兼容不同模型输出")
 check("标准两行格式", online.parse_search_decision("需要联网\n上海今天天气", "随便聊聊") == "上海今天天气")
@@ -187,6 +252,37 @@ try:
     check("无网页结果且模型空内容→None", online.get_online_model_response(client, "q", "u6") is None)
 finally:
     online.search_web = orig_search
+
+section("检索词地点占位修正")
+_real_fixed_prompt = online.ONLINE_FIXED_PROMPT
+try:
+    online.ONLINE_FIXED_PROMPT = "当前所在地为陕西咸阳秦都区"
+    _got = online.parse_search_decision(
+        "需要联网\n搜索2026年12月18日用户所在地的实时降雪天气情况",
+        "今天雪好大",
+    )
+    check("用户所在地占位词替换为固定地点",
+          "陕西咸阳秦都区" in _got and "用户所在地" not in _got, str(_got))
+    check("替换后保留原检索意图",
+          _got == "2026年12月18日陕西咸阳秦都区实时降雪天气情况", str(_got))
+    _normalised = online._normalise_search_query(_got)
+    check("清洗日期后仍保留地点和天气关键词",
+          _normalised == "陕西咸阳秦都区实时降雪天气情况", _normalised)
+    _got2 = online.parse_search_decision("需要联网\n上海今天天气", "随便聊聊")
+    check("用户已给出地点的检索词不受影响", _got2 == "上海今天天气", str(_got2))
+    _got3 = online.parse_search_decision("需要联网", "今天雪好大")
+    check("原始天气消息兜底时补固定地点",
+          "陕西咸阳秦都区" in _got3 and "今天雪好大" in _got3, str(_got3))
+
+    online.ONLINE_FIXED_PROMPT = ""
+    _got4 = online.parse_search_decision(
+        "需要联网\n搜索2026年12月18日用户所在地的实时降雪天气情况",
+        "今天雪好大",
+    )
+    check("无固定地点时不使用占位词搜索",
+          "用户所在地" not in _got4 and "今天雪好大" in _got4, str(_got4))
+finally:
+    online.ONLINE_FIXED_PROMPT = _real_fixed_prompt
 
 print("\n" + "=" * 60)
 print(f"通过 {PASS} 项，失败 {FAIL} 项")

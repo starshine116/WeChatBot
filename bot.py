@@ -2656,12 +2656,20 @@ def needs_online_search(message: str, user_id: str) -> Optional[str]:
     if not ENABLE_ONLINE_API:  # 如果全局禁用，直接返回 None
         return None
 
-    # 构建用于检测的提示词
+    # 构建用于检测的提示词：把固定背景（如所在地）一并告诉检测模型，
+    # 并要求它给出可直接搜索的具体关键词，避免输出“用户所在地”这类占位词。
+    fixed_context = (ONLINE_FIXED_PROMPT or "").strip()
+    fixed_context_line = f"固定背景信息：{fixed_context}\n" if fixed_context else ""
+    current_time_line = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     detection_prompt = f"""
 请判断以下用户消息是否明确需要查询当前、实时或非常具体的外部信息（例如：{SEARCH_DETECTION_PROMPT}）。
-用户消息："{message}"
+当前时间：{current_time_line}
+{fixed_context_line}用户消息："{message}"
 
-如果需要联网搜索，请回答 "需要联网"，并在下一行提供你认为需要搜索的内容。
+如果需要联网搜索，请回答 "需要联网"，并在下一行提供可以直接提交给搜索引擎的具体检索词：
+- 必须写出具体的地点、对象或事件等关键词；
+- 涉及“今天/现在/当地/这里”等相对信息时，结合上面的固定背景信息和当前时间补全；
+- 不要使用“用户所在地”“所在地”“当地”“用户那里”等占位词，也不要只给日期。
 如果不需要联网搜索（例如：常规聊天、询问一般知识、历史信息、角色扮演对话等），请只回答 "不需要联网"。
 请不要添加任何其他解释。
 """

@@ -123,16 +123,80 @@ def _normalise_search_query(query: str) -> str:
     return cleaned if len(cleaned) >= 2 else original
 
 
-def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dict[str, str]]:
-    """实时检索公开网页，返回 [{title, url, snippet}, ...]。
+_WEATHER_ENGINE_RE = re.compile(r"天气|气温|温度|下雨|降雨|降雪|下雪|雪|雨|台风|空气质量|预报|寒潮|冷空气")
+_WEATHER_RESULT_RE = re.compile(r"天气|气温|温度|预报|降水|降雪|降雨|空气质量|℃|°C|摄氏度")
+_PROVINCE_PREFIXES = (
+    "内蒙古", "黑龙江", "新疆", "西藏", "宁夏", "广西", "香港", "澳门",
+    "北京", "上海", "天津", "重庆", "河北", "山西", "辽宁", "吉林",
+    "江苏", "浙江", "安徽", "福建", "江西", "山东", "河南", "湖北",
+    "湖南", "广东", "海南", "四川", "贵州", "云南", "陕西", "甘肃", "青海", "台湾",
+)
 
-    失败只记警告并返回空列表：上层会退回普通回复，不阻断消息主流程。
+
+def _split_search_queries(query: str) -> List[str]:
+    """模型可能把多个检索意图用分号/换行写在一起，拆分后分别检索。"""
+    parts = re.split(r"[；;\n]+", query or "")
+    return [p.strip() for p in parts if p.strip()][:3]
+
+
+def _looks_like_weather_query(query: str) -> bool:
+    return bool(_WEATHER_ENGINE_RE.search(query or ""))
+
+
+def _simple_weather_query(search_query: str) -> str:
+    """把过长/多级地名压缩成引擎更吃的“区县或城市 + 天气”。
+
+    例如“陕西咸阳秦都区 天气”在 Bing 上容易只匹配到“陕西”而返回省级页面，
+    压缩成“秦都区天气”后才会命中天气结果。
     """
-    query = (query or "").strip()
-    if not query:
-        return []
-    search_query = _normalise_search_query(query)
-    limit = max(1, min(int(max_results or _SEARCH_RESULTS_LIMIT), 10))
+    if not _looks_like_weather_query(search_query):
+        return ""
+    match = _WEATHER_ENGINE_RE.search(search_query)
+    if not match:
+        return ""
+    place = search_query[:match.start()]
+    place = re.sub(r"\s+", "", place).strip("，,。.:：;；")
+    place = re.sub(r"(?:今天|今日|现在|目前|实时|最新)+$", "", place)
+    if not place:
+        return ""
+    # 优先取最具体的行政区，如“秦都区”“浦东新区”。
+    candidates = re.findall(
+        r"(?:[\u4e00-\u9fa5]{2}新区|[\u4e00-\u9fa5]{2}区|[\u4e00-\u9fa5]{2,3}县|[\u4e00-\u9fa5]{2,3}市|[\u4e00-\u9fa5]{2,3}旗)",
+        place,
+    )
+    if candidates:
+        place = candidates[-1]
+    else:
+        for prefix in _PROVINCE_PREFIXES:
+            if place.startswith(prefix) and len(place) > len(prefix) + 1:
+                place = place[len(prefix):]
+                break
+    if not place:
+        return ""
+    if "空气" in search_query:
+        term = "空气质量"
+    elif "台风" in search_query:
+        term = "台风"
+    else:
+        term = "天气"
+    simple = f"{place}{term}"
+    return simple if simple != search_query else ""
+
+
+def _results_look_relevant(results: List[Dict[str, str]], search_query: str) -> bool:
+    """天气类查询的结果至少要出现天气/气温/预报等词，否则视为跑题。"""
+    if not _looks_like_weather_query(search_query):
+        return True
+    if not results:
+        return True
+    for item in results:
+        blob = f"{item.get('title', '')} {item.get('snippet', '')}"
+        if _WEATHER_RESULT_RE.search(blob):
+            return True
+    return False
+
+
+def _bing_search_once(search_query: str, limit: int) -> List[Dict[str, str]]:
     try:
         timeout = int(getattr(_config, "REQUESTS_TIMEOUT", 10) or 10)
     except (TypeError, ValueError):
@@ -157,6 +221,42 @@ def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dic
     except Exception as e:
         logger.warning(f"实时网页检索失败（将回退）：{type(e).__name__}: {e}")
         return []
+
+
+def search_web(query: str, max_results: int = _SEARCH_RESULTS_LIMIT) -> List[Dict[str, str]]:
+    """实时检索公开网页，返回 [{title, url, snippet}, ...]。
+
+    失败只记警告并返回空列表：上层会退回普通回复，不阻断消息主流程。
+    """
+    query = (query or "").strip()
+    if not query:
+        return []
+    limit = max(1, min(int(max_results or _SEARCH_RESULTS_LIMIT), 10))
+    search_query = _normalise_search_query(query)
+    subqueries = _split_search_queries(search_query) or [search_query]
+    per_query_limit = max(1, min(limit, (limit + len(subqueries) - 1) // len(subqueries)))
+    merged: List[Dict[str, str]] = []
+    seen = set()
+    for sub in subqueries:
+        results = _bing_search_once(sub, per_query_limit)
+        if results and not _results_look_relevant(results, sub):
+            simple = _simple_weather_query(sub)
+            if simple and simple != sub:
+                logger.info(f"检索结果与天气问题不相关，简化检索词重试: '{sub[:100]}' -> '{simple[:100]}'")
+                alt = _bing_search_once(simple, per_query_limit)
+                if alt:
+                    results = alt
+        for item in results:
+            key = item.get("url") or f"{item.get('title', '')}|{item.get('snippet', '')}"
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+            if len(merged) >= limit:
+                break
+        if len(merged) >= limit:
+            break
+    return merged
 
 
 def _fetch_page_excerpt(url: str) -> str:
@@ -330,7 +430,50 @@ def _clean_search_query(text: str) -> str:
     return text.strip(" \t\r\n，,。.：:;；\"'“”‘’`")
 
 
-def parse_search_decision(response: Optional[str], original_message: str) -> Optional[str]:
+_LOCATION_HINT_RE = re.compile(
+    r"(?:当前)?(?:所在地|所在位置|位置|地点)(?:为|是|在|[:：])?\s*([^\n，,。；;]+)"
+)
+_PLACEHOLDER_RE = re.compile(
+    r"(?:用户|我|本机|当前|本人|对方)?(?:所在地|所在位置|所在地区|所在地点|所在城市|当地|本地)(?:的)?"
+)
+_WEATHER_RE = re.compile(r"天气|气温|温度|下雨|降雨|降雪|下雪|雪|雨|台风|空气质量|预报")
+
+
+def _get_online_location_hint() -> str:
+    """从 ONLINE_FIXED_PROMPT 中提取地点，供检索词补全使用。"""
+    text = (ONLINE_FIXED_PROMPT or "").strip()
+    if not text:
+        return ""
+    match = _LOCATION_HINT_RE.search(text)
+    if not match:
+        return ""
+    return re.split(r"[，,。；;\n]", match.group(1))[0].strip(" ：:；;")
+
+
+def _repair_search_query(query: str, original_message: str) -> str:
+    """修正模型给出的占位化检索词，例如把“用户所在地”补成配置中的真实地点。"""
+    original = _clean_search_query(original_message or "")
+    q = _clean_search_query(query or "") or original
+    location = _get_online_location_hint()
+
+    if _PLACEHOLDER_RE.search(q):
+        if location:
+            q = _PLACEHOLDER_RE.sub(location, q)
+        else:
+            # 没有可用的固定地点时，退回用户原话，避免拿“用户所在地”去搜索。
+            q = original or q
+
+    if _PLACEHOLDER_RE.search(q):
+        q = original or q
+
+    # 模型只回答“需要联网”而退回原始消息时，若原话是本地天气类问题，带上固定地点。
+    if location and q == original and _WEATHER_RE.search(q) and location not in q:
+        q = f"{location} {q}"
+
+    return q.strip() or original or "联网查询"
+
+
+def _parse_search_decision_raw(response: Optional[str], original_message: str) -> Optional[str]:
     """解释检测模型的回答，返回检索词；不需要联网/无法判断且无时效特征时返回 None。"""
     original_message = (original_message or "").strip()
     text = _strip_reasoning(response or "")
@@ -381,6 +524,17 @@ def parse_search_decision(response: Optional[str], original_message: str) -> Opt
     if looks_like_realtime_query(original_message):
         return original_message or "联网查询"
     return None
+
+
+def parse_search_decision(response: Optional[str], original_message: str) -> Optional[str]:
+    """解析联网判断，并修正模型给出的占位化/脱离用户原意的检索词。"""
+    query = _parse_search_decision_raw(response, original_message)
+    if query is None:
+        return None
+    repaired = _repair_search_query(query, original_message)
+    if repaired != query:
+        logger.info(f"检索词已修正: '{query[:100]}' -> '{repaired[:100]}'")
+    return repaired
 
 
 # ---------------------------------------------------------------------------
