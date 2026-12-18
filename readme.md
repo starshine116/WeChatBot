@@ -6,7 +6,7 @@
 - **修改 / 维护**：[starshine116](https://github.com/starshine116)
 - **GitHub**：<https://github.com/starshine116>
 - **许可证**：GNU GPL-3.0 或更高版本（见 [LICENSE](LICENSE)）
-- **适用环境**：Windows 10/11，Python 3.9–3.12（推荐 3.12），微信 4.1.2–4.1.7
+- **适用环境**：Windows 10/11，Python 3.9–3.12（推荐 3.12），微信 4.1.2–4.1.7 (正在适配新版本中，因微信4.1.8及后续版本大改UI，导致wxauto库在新版本中失效无法使用)
 
 > 本分支是基于 [iwyxdxl/WeChatBot_WXAUTO_SE](https://github.com/iwyxdxl/WeChatBot_WXAUTO_SE) 修改的个人版本；上游项目又基于 [KouriChat](https://github.com/KouriChat/KouriChat)（原 My-Dream-Moments）修改。
 > 上游原始 README（含原作者联系方式）与更早的更新历史，请前往原仓库查看：[iwyxdxl/WeChatBot_WXAUTO_SE](https://github.com/iwyxdxl/WeChatBot_WXAUTO_SE)。
